@@ -1,10 +1,12 @@
 @php
-    $authUser = Auth::user();$displayName = $authUser?->nama ?? $authUser?->name ?? __('Pengguna');
+    $authUser = Auth::user();
+    $displayName = $authUser?->nama ?? $authUser?->name ?? __('Pengguna');
     $initials = collect(preg_split('/\s+/', trim($displayName)))
         ->filter()
         ->take(2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
         ->implode('');
+    $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
 @endphp
 
 <nav x-data="{ open: false }" class="w-full">
@@ -35,12 +37,57 @@
                     >
                         {{ __('Dashboard') }}
                     </a>
+
                     <a
                         href="{{ route('books.index') }}"
                         class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
                     >
                         {{ __('Katalog') }}
                     </a>
+
+                    <!-- Dropdown Master -->
+                    <x-dropdown align="left" width="48">
+                        <x-slot name="trigger">
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm transition-colors cursor-pointer focus:outline-none {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                            >
+                                <span>{{ __('Master') }}</span>
+                                <svg class="w-4 h-4 {{ $isMasterActive ? 'text-blue-600' : 'text-slate-400' }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </x-slot>
+
+                        <x-slot name="content">
+                            <div class="py-1">
+                                <x-dropdown-link
+                                    :href="route('authors.index')"
+                                    class="{{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                >
+                                    {{ __('Penulis') }}
+                                </x-dropdown-link>
+                                <x-dropdown-link
+                                    :href="route('publishers.index')"
+                                    class="{{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                >
+                                    {{ __('Penerbit') }}
+                                </x-dropdown-link>
+                                <x-dropdown-link
+                                    :href="route('categories.index')"
+                                    class="{{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                >
+                                    {{ __('Kategori') }}
+                                </x-dropdown-link>
+                                <x-dropdown-link
+                                    :href="route('racks.index')"
+                                    class="{{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                >
+                                    {{ __('Rak') }}
+                                </x-dropdown-link>
+                            </div>
+                        </x-slot>
+                    </x-dropdown>
                 </div>
             </div>
 
@@ -106,7 +153,7 @@
 
     <!-- Responsive Navigation Menu -->
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden border-t border-slate-200/80 bg-white">
-        <div class="pt-2 pb-3 px-3 space-y-1">
+        <div x-data="{ masterOpen: {{ $isMasterActive ? 'true' : 'false' }} }" class="pt-2 pb-3 px-3 space-y-1">
             <a
                 href="{{ route('dashboard') }}"
                 class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
@@ -119,6 +166,47 @@
             >
                 {{ __('Katalog') }}
             </a>
+
+            <!-- Accordion Master di Mobile -->
+            <div>
+                <button
+                    type="button"
+                    @click="masterOpen = ! masterOpen"
+                    class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm transition-colors {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    <span>{{ __('Master') }}</span>
+                    <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': masterOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+
+                <div x-show="masterOpen" x-cloak class="mt-1 pl-4 space-y-1">
+                    <a
+                        href="{{ route('authors.index') }}"
+                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                    >
+                        {{ __('Penulis') }}
+                    </a>
+                    <a
+                        href="{{ route('publishers.index') }}"
+                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                    >
+                        {{ __('Penerbit') }}
+                    </a>
+                    <a
+                        href="{{ route('categories.index') }}"
+                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                    >
+                        {{ __('Kategori') }}
+                    </a>
+                    <a
+                        href="{{ route('racks.index') }}"
+                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                    >
+                        {{ __('Rak') }}
+                    </a>
+                </div>
+            </div>
         </div>
 
         <div class="pt-3 pb-3 border-t border-slate-200/70 px-4">
