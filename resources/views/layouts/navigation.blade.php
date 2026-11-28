@@ -45,6 +45,20 @@
                         {{ __('Katalog') }}
                     </a>
 
+                    <a
+                        href="{{ route('copies.index') }}"
+                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                    >
+                        {{ __('Eksemplar') }}
+                    </a>
+
+                    <a
+                        href="{{ route('ebooks.index') }}"
+                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                    >
+                        {{ __('E-Book') }}
+                    </a>
+
                     <!-- Dropdown Master -->
                     <x-dropdown align="left" width="48">
                         <x-slot name="trigger">
@@ -160,11 +174,26 @@
             >
                 {{ __('Dashboard') }}
             </a>
+
             <a
                 href="{{ route('books.index') }}"
                 class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
             >
                 {{ __('Katalog') }}
+            </a>
+
+            <a
+                href="{{ route('copies.index') }}"
+                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+            >
+                {{ __('Eksemplar') }}
+            </a>
+
+            <a
+                href="{{ route('ebooks.index') }}"
+                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+            >
+                {{ __('E-Book') }}
             </a>
 
             <!-- Accordion Master di Mobile -->

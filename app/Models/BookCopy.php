@@ -26,4 +26,9 @@ class BookCopy extends Model
     {
         return $this->belongsTo(Book::class, 'id_buku');
     }
+
+    public function rack(): BelongsTo
+    {
+        return $this->belongsTo(Rack::class, 'id_rak');
+    }
 }

@@ -6,6 +6,8 @@ use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PublisherController;
 use App\Http\Controllers\RackController;
+use App\Http\Controllers\BookCopyController;
+use App\Http\Controllers\EbookController;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Ebook;
@@ -41,6 +43,10 @@ Route::middleware('auth')->group(function () {
     Route::resource('publishers', PublisherController::class)->except(['create', 'show', 'edit']);
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
     Route::resource('racks', RackController::class)->except(['create', 'show', 'edit']);
+
+    Route::resource('copies', BookCopyController::class)->except(['create', 'show', 'edit']);
+    Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
+    Route::resource('ebooks', EbookController::class)->except(['create', 'show', 'edit', 'update']);
 
     Route::resource('books', BookController::class);
 });
