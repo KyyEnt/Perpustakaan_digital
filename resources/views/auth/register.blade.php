@@ -165,6 +165,8 @@
     </div>
 
     <script>
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
+
         document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('library-register-form');
             const submitBtn = document.getElementById('register-submit-btn');

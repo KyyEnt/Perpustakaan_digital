@@ -5,7 +5,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-gray-600">
-            {{ __("Update your account's profile information and email address.") }}
+            {{ __("Update your account's profile information, email address, and member details.") }}
         </p>
     </header>
 
@@ -18,9 +18,9 @@
         @method('patch')
 
         <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            <x-input-label for="nama" :value="__('Nama Lengkap')" />
+            <x-text-input id="nama" name="nama" type="text" class="mt-1 block w-full" :value="old('nama', $user->nama)" required autofocus autocomplete="name" />
+            <x-input-error class="mt-2" :messages="$errors->get('nama')" />
         </div>
 
         <div>
@@ -46,6 +46,36 @@
                 </div>
             @endif
         </div>
+
+        @if ($user->member)
+            <div class="pt-4 border-t border-gray-200 space-y-6">
+                <div>
+                    <x-input-label for="no_kartu_member" :value="__('No. Kartu Member')" />
+                    <x-text-input id="no_kartu_member" type="text" class="mt-1 block w-full bg-gray-100" :value="$user->member->no_kartu_member" disabled />
+                </div>
+
+                <div>
+                    <x-input-label for="jenis_kelamin" :value="__('Jenis Kelamin')" />
+                    <select id="jenis_kelamin" name="jenis_kelamin" class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                        <option value="L" @selected(old('jenis_kelamin', $user->member->jenis_kelamin) === 'L')>{{ __('Laki-laki (L)') }}</option>
+                        <option value="P" @selected(old('jenis_kelamin', $user->member->jenis_kelamin) === 'P')>{{ __('Perempuan (P)') }}</option>
+                    </select>
+                    <x-input-error class="mt-2" :messages="$errors->get('jenis_kelamin')" />
+                </div>
+
+                <div>
+                    <x-input-label for="no_telp" :value="__('No. Telepon')" />
+                    <x-text-input id="no_telp" name="no_telp" type="text" maxlength="13" class="mt-1 block w-full" :value="old('no_telp', $user->member->no_telp)" />
+                    <x-input-error class="mt-2" :messages="$errors->get('no_telp')" />
+                </div>
+
+                <div>
+                    <x-input-label for="alamat" :value="__('Alamat')" />
+                    <textarea id="alamat" name="alamat" rows="3" class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">{{ old('alamat', $user->member->alamat) }}</textarea>
+                    <x-input-error class="mt-2" :messages="$errors->get('alamat')" />
+                </div>
+            </div>
+        @endif
 
         <div class="flex items-center gap-4">
             <x-primary-button>{{ __('Save') }}</x-primary-button>
