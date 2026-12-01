@@ -58,6 +58,12 @@
                     >
                         {{ __('E-Book') }}
                     </a>
+                    <a
+                        href="{{ route('loans.index') }}"
+                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                    >
+                        {{ __('Peminjaman') }}
+                    </a>
 
                     <!-- Dropdown Master -->
                     <x-dropdown align="left" width="48">

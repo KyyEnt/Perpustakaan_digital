@@ -1,16 +1,20 @@
 <?php
 
-use App\Http\Controllers\BookController;
-use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AuthorController;
+use App\Http\Controllers\BookController;
+use App\Http\Controllers\BookCopyController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\EbookController;
+use App\Http\Controllers\LoanController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublisherController;
 use App\Http\Controllers\RackController;
-use App\Http\Controllers\BookCopyController;
-use App\Http\Controllers\EbookController;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Ebook;
+use App\Models\Fine;
+use App\Models\Loan;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -18,11 +22,27 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    $unpaidFinesTotal = (float) Fine::query()
+        ->where('status_pembayaran', '!=', 'Lunas')
+        ->selectRaw('COALESCE(SUM(GREATEST(0, jumlah_denda - jumlah_dibayar)), 0) as sisa_denda')
+        ->value('sisa_denda');
+
+    $alertThreshold = Carbon::today()->addDays(2)->toDateString();
+
+    $alertLoans = Loan::query()
+        ->with(['member.user', 'details.copy.book'])
+        ->where('status', 'aktif')
+        ->whereDate('tgl_jatuh_tempo', '<=', $alertThreshold)
+        ->orderBy('tgl_jatuh_tempo')
+        ->get();
+
     $stats = [
         'total_books' => Book::query()->count(),
         'available_stock' => (int) Book::query()->sum('stok_tersedia'),
         'categories' => Category::query()->count(),
         'ebooks' => Ebook::query()->count(),
+        'active_loans' => Loan::query()->where('status', 'aktif')->count(),
+        'unpaid_fines' => $unpaidFinesTotal,
     ];
 
     $recentBooks = Book::query()
@@ -31,7 +51,7 @@ Route::get('/dashboard', function () {
         ->take(5)
         ->get();
 
-    return view('dashboard', compact('stats', 'recentBooks'));
+    return view('dashboard', compact('stats', 'recentBooks', 'alertLoans'));
 })->middleware(['auth'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -44,9 +64,17 @@ Route::middleware('auth')->group(function () {
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
     Route::resource('racks', RackController::class)->except(['create', 'show', 'edit']);
 
-    Route::resource('copies', BookCopyController::class)->except(['create', 'show', 'edit']);
+    Route::get('loans', [LoanController::class, 'index'])->name('loans.index');
+    Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
+    Route::post('loans/{loan}/return', [LoanController::class, 'processReturn'])->name('loans.return');
+    Route::patch('fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
+
     Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
     Route::resource('ebooks', EbookController::class)->except(['create', 'show', 'edit', 'update']);
+
+    Route::delete('copies/bulk-destroy', [BookCopyController::class, 'bulkDestroy'])->name('copies.bulk-destroy');
+    Route::delete('copies/bulk-destroy-by-count', [BookCopyController::class, 'bulkDestroyByCount'])->name('copies.bulk-destroy-by-count');
+    Route::resource('copies', BookCopyController::class)->except(['create', 'show', 'edit']);
 
     Route::resource('books', BookController::class);
 });

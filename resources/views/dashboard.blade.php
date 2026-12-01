@@ -3,6 +3,7 @@
     $userName = $user?->nama ?? $user?->name ?? __('Anggota');
     $now = \Carbon\Carbon::now()->locale('id');
     $todayLabel = $now->translatedFormat('l, d F Y');
+    $todayStart = \Carbon\Carbon::today();
     $hour = (int) $now->format('H');
     $greeting = match (true) {
         $hour < 11 => 'Selamat pagi',
@@ -17,21 +18,46 @@
         'ebooks' => 0,
     ];
     $recentBooks = $recentBooks ?? collect();
+    $alertLoans = $alertLoans ?? collect();
+    $alertCount = $alertLoans->count();
     $canCreate = \Illuminate\Support\Facades\Route::has('books.create');
+    $hasLoansRoute = \Illuminate\Support\Facades\Route::has('loans.index');
+    $hasCopiesRoute = \Illuminate\Support\Facades\Route::has('copies.index');
+    $hasEbooksRoute = \Illuminate\Support\Facades\Route::has('ebooks.index');
 
     $statCards = [
-        ['label' => 'Judul Buku', 'value' => $stats['total_books'] ?? 0, 'note' => 'Terdaftar di katalog',
-         'tone' => 'bg-blue-50 text-blue-600', 'bar' => 'bg-blue-500',
-         'icon' => 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25'],
-        ['label' => 'Stok Tersedia', 'value' => $stats['available_stock'] ?? 0, 'note' => 'Eksemplar siap dipinjam',
-         'tone' => 'bg-emerald-50 text-emerald-600', 'bar' => 'bg-emerald-500',
-         'icon' => 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
-        ['label' => 'Kategori', 'value' => $stats['categories'] ?? 0, 'note' => 'Kelompok koleksi',
-         'tone' => 'bg-violet-50 text-violet-600', 'bar' => 'bg-violet-500',
-         'icon' => 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z'],
-        ['label' => 'E-Book', 'value' => $stats['ebooks'] ?? 0, 'note' => 'Bahan digital',
-         'tone' => 'bg-amber-50 text-amber-600', 'bar' => 'bg-amber-500',
-         'icon' => 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3'],
+        [
+            'label' => 'Judul Buku',
+            'value' => number_format((int) ($stats['total_books'] ?? 0)),
+            'note' => 'Terdaftar di katalog',
+            'tone' => 'bg-blue-50 text-blue-600',
+            'bar' => 'bg-blue-500',
+            'icon' => 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25',
+        ],
+        [
+            'label' => 'Stok Tersedia',
+            'value' => number_format((int) ($stats['available_stock'] ?? 0)),
+            'note' => 'Eksemplar siap dipinjam',
+            'tone' => 'bg-emerald-50 text-emerald-600',
+            'bar' => 'bg-emerald-500',
+            'icon' => 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        ],
+        [
+            'label' => 'Kategori',
+            'value' => number_format((int) ($stats['categories'] ?? 0)),
+            'note' => 'Kelompok koleksi',
+            'tone' => 'bg-violet-50 text-violet-600',
+            'bar' => 'bg-violet-500',
+            'icon' => 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z',
+        ],
+        [
+            'label' => 'E-Book',
+            'value' => number_format((int) ($stats['ebooks'] ?? 0)),
+            'note' => 'Bahan digital',
+            'tone' => 'bg-amber-50 text-amber-600',
+            'bar' => 'bg-amber-500',
+            'icon' => 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3',
+        ],
     ];
 @endphp
 
@@ -46,7 +72,115 @@
         </div>
     </x-slot>
 
-    <div class="space-y-8 pb-6">
+    <div x-data="{ alertOpen: false }" @keydown.escape.window="alertOpen = false" class="space-y-8 pb-6">
+
+        {{-- JENDELA MENGAMBANG PERINGATAN JATUH TEMPO --}}
+        <div
+            x-show="alertOpen"
+            x-cloak
+            style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9999;"
+            class="w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-5 text-slate-900 shadow-2xl border border-amber-200 ring-1 ring-black/5"
+            role="dialog"
+            aria-modal="false"
+        >
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">{{ __('Peringatan Jatuh Tempo Peminjaman') }}</h3>
+                        <p class="text-xs text-slate-500">{{ __('Transaksi yang sudah jatuh tempo atau mendekati jatuh tempo') }}</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="alertOpen = false"
+                    aria-label="Tutup jendela"
+                    class="text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="mt-3 max-h-72 overflow-y-auto space-y-2.5 pr-1">
+                @forelse ($alertLoans as $loan)
+                    @php
+                        $dueDate = \Carbon\Carbon::parse($loan->tgl_jatuh_tempo)->startOfDay();
+                        $isOverdue = $dueDate->lt($todayStart);
+                        $daysDiff = $dueDate->diffInDays($todayStart);
+                        $borrowedTitles = optional($loan->details)
+                            ->where('status', 'dipinjam')
+                            ->map(fn ($d) => $d->copy?->book?->judul)
+                            ->filter()
+                            ->unique()
+                            ->join(', ');
+                    @endphp
+                    <div class="rounded-xl border {{ $isOverdue ? 'border-rose-200 bg-rose-50/70' : 'border-amber-200 bg-amber-50/70' }} p-3 text-xs space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-slate-900">{{ $loan->kode_transaksi }}</span>
+                            <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' }}">
+                                @if ($isOverdue)
+                                    Terlambat {{ $daysDiff }} hari
+                                @elseif ($dueDate->isToday())
+                                    Jatuh tempo hari ini
+                                @else
+                                    Jatuh tempo {{ $daysDiff }} hari lagi
+                                @endif
+                            </span>
+                        </div>
+                        <p class="text-slate-700">
+                            Peminjam: <strong>{{ $loan->member?->user?->nama ?? 'Anggota' }}</strong>
+                            ({{ $loan->member?->no_kartu_member ?? '-' }})
+                        </p>
+                        <p class="text-slate-600">
+                            Jatuh tempo: <strong>{{ $dueDate->format('d/m/Y') }}</strong>
+                            @if ($borrowedTitles)
+                                • Buku: <span class="font-medium">{{ $borrowedTitles }}</span>
+                            @endif
+                        </p>
+                        @if ($hasLoansRoute)
+                            <div class="pt-1 flex justify-end">
+                                <a
+                                    href="{{ route('loans.index', ['loan_id' => $loan->id]) }}"
+                                    class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700 transition"
+                                >
+                                    Buka Peminjaman #{{ $loan->id }}
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                    </svg>
+                                </a>
+                            </div>
+                        @endif
+                    </div>
+                @empty
+                    <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 text-center text-xs text-slate-500">
+                        {{ __('Tidak ada peminjaman aktif yang mendekati atau melewati jatuh tempo.') }}
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                @if ($hasLoansRoute)
+                    <a href="{{ route('loans.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">
+                        {{ __('Lihat semua transaksi peminjaman') }}
+                    </a>
+                @else
+                    <span></span>
+                @endif
+                <button
+                    type="button"
+                    @click="alertOpen = false"
+                    class="rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition cursor-pointer"
+                >
+                    {{ __('Tutup') }}
+                </button>
+            </div>
+        </div>
 
         {{-- HERO --}}
         <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 px-6 py-8 text-white shadow-xl shadow-slate-900/10 sm:px-10 sm:py-10">
@@ -77,7 +211,7 @@
                         <svg class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.35-5.15a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
                         <input id="dashboard-search" type="text" name="search" placeholder="{{ __('Cari judul, penulis, atau kategori...') }}"
                                class="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-28 text-sm text-slate-900 shadow-lg placeholder:text-slate-400 focus:ring-2 focus:ring-blue-400">
-                        <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500">
+                        <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500 cursor-pointer">
                             {{ __('Cari') }}
                         </button>
                     </form>
@@ -93,12 +227,35 @@
                                 {{ __('Tambah Buku') }}
                             </a>
                         @endif
+                        @if ($hasLoansRoute)
+                            <a href="{{ route('loans.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
+                                {{ __('Sirkulasi') }}
+                            </a>
+
+                            <button
+                                type="button"
+                                @click="alertOpen = true"
+                                class="relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white ring-1 transition cursor-pointer {{ $alertCount > 0 ? 'bg-amber-500/90 hover:bg-amber-500 ring-amber-300/40' : 'bg-white/10 hover:bg-white/20 ring-white/20' }}"
+                                title="{{ __('Peringatan Jatuh Tempo') }}"
+                            >
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                                </svg>
+                                <span>{{ __('Jatuh Tempo') }}</span>
+                                @if ($alertCount > 0)
+                                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white shadow">
+                                        {{ $alertCount }}
+                                    </span>
+                                @endif
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
         </section>
 
-        {{-- STATISTIK --}}
+        {{-- STATISTIK (4 KARTU MENYUSUN KE SAMPING) --}}
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($statCards as $card)
                 <div class="group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -106,7 +263,7 @@
                     <div class="flex items-start justify-between">
                         <div>
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ __($card['label']) }}</p>
-                            <p class="mt-3 text-3xl font-bold tracking-tight text-slate-900">{{ number_format($card['value']) }}</p>
+                            <p class="mt-3 text-3xl font-bold tracking-tight text-slate-900">{{ $card['value'] }}</p>
                         </div>
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl {{ $card['tone'] }}">
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}" /></svg>
@@ -140,7 +297,7 @@
                                 $total = (int) ($book->total_stok ?? 0);
                                 $avail = (int) ($book->stok_tersedia ?? 0);
                                 $percent = $total > 0 ? min(100, round($avail / $total * 100)) : 0;
-                                $authorText = $book->authors->pluck('nama_penulis')->join(', ')
+                                $authorText = optional($book->authors)->pluck('nama_penulis')->filter()->join(', ')
                                     ?: ($book->publisher?->nama_penerbit ?? __('Penulis belum tersedia'));
                             @endphp
                             <article class="flex gap-4 rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 transition hover:border-blue-200 hover:bg-white hover:shadow-md">
@@ -206,6 +363,24 @@
                         <a href="{{ route('books.create') }}" class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700">
                             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-100"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg></span>
                             {{ __('Tambah Koleksi') }}
+                        </a>
+                    @endif
+                    @if ($hasCopiesRoute)
+                        <a href="{{ route('copies.index') }}" class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-sky-50 hover:text-sky-700">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition group-hover:bg-sky-100"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg></span>
+                            {{ __('Kelola Eksemplar') }}
+                        </a>
+                    @endif
+                    @if ($hasEbooksRoute)
+                        <a href="{{ route('ebooks.index') }}" class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-amber-50 hover:text-amber-700">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-100"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg></span>
+                            {{ __('Koleksi E-Book') }}
+                        </a>
+                    @endif
+                    @if ($hasLoansRoute)
+                        <a href="{{ route('loans.index') }}" class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg></span>
+                            {{ __('Peminjaman & Denda') }}
                         </a>
                     @endif
                     <a href="{{ route('profile.edit') }}" class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700">

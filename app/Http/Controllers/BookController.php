@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+
+use App\Models\Rack;
 use App\Models\Author;
 use App\Models\Book;
+use App\Models\BookCopy;
 use App\Models\Category;
 use App\Models\Publisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -91,9 +95,13 @@ class BookController extends Controller
 
             $book->authors()->sync($validated['author_ids']);
             $book->categories()->sync($validated['category_ids']);
+
+            if ($totalStok > 0) {
+                $this->generateCopies($book, $totalStok);
+            }
         });
 
-        return redirect()->route('books.index')->with('success', 'Data buku berhasil ditambahkan.');
+        return redirect()->route('books.index')->with('success', 'Data buku dan eksemplar berhasil ditambahkan.');
     }
 
     public function edit(Book $book): View
@@ -135,6 +143,15 @@ class BookController extends Controller
         }
 
         DB::transaction(function () use ($book, $validated, $coverPath): void {
+            $oldTotal = (int) $book->total_stok;
+            $newTotal = (int) $validated['total_stok'];
+            $diff = $newTotal - $oldTotal;
+
+            $newAvailable = (int) $validated['stok_tersedia'];
+            if ($diff > 0) {
+                $newAvailable = min($newTotal, $newAvailable + $diff);
+            }
+
             $book->update([
                 'judul' => $validated['judul'],
                 'isbn' => $validated['isbn'],
@@ -145,12 +162,16 @@ class BookController extends Controller
                 'edisi' => $validated['edisi'] ?? null,
                 'jumlah_halaman' => (int) $validated['jumlah_halaman'],
                 'bahasa' => $validated['bahasa'] ?? 'Indonesia',
-                'stok_tersedia' => (int) $validated['stok_tersedia'],
-                'total_stok' => (int) $validated['total_stok'],
+                'stok_tersedia' => $newAvailable,
+                'total_stok' => $newTotal,
             ]);
 
             $book->authors()->sync($validated['author_ids']);
             $book->categories()->sync($validated['category_ids']);
+
+            if ($diff > 0) {
+                $this->generateCopies($book, $diff);
+            }
         });
 
         return redirect()->route('books.index')->with('success', 'Data buku berhasil diperbarui.');
@@ -161,5 +182,32 @@ class BookController extends Controller
         $book->delete();
 
         return redirect()->route('books.index')->with('success', 'Data buku berhasil dihapus.');
+    }
+
+    private function generateCopies(Book $book, int $quantity): void
+    {
+        $defaultRackId = Rack::query()->orderBy('id')->value('id');
+        if (! $defaultRackId) {
+            return;
+        }
+
+        $existingCount = BookCopy::query()->where('id_buku', $book->id)->count();
+        $prefix = 'BC' . str_pad((string) $book->id, 4, '0', STR_PAD_LEFT);
+        $rows = [];
+
+        for ($i = 1; $i <= $quantity; $i++) {
+            $seq = $existingCount + $i;
+            $rows[] = [
+                'id_buku' => $book->id,
+                'id_rak' => $defaultRackId,
+                'kode_barcode' => $prefix . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT) . '-' . strtoupper(Str::random(3)),
+                'kondisi' => 'Bagus',
+                'status' => 'Tersedia',
+            ];
+        }
+
+        foreach (array_chunk($rows, 200) as $chunk) {
+            BookCopy::query()->insert($chunk);
+        }
     }
 }
