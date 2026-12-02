@@ -41,10 +41,31 @@ class BookCopyController extends Controller
         }
 
         $copies = $query->paginate(10)->withQueryString();
-        $books = Book::query()->withCount('copies')->orderBy('judul')->get();
+        $books = Book::query()->with('categories')->withCount('copies')->orderBy('judul')->get();
         $racks = Rack::query()->orderBy('kode_rak')->get();
 
-        return view('copies.index', compact('copies', 'books', 'racks'));
+        // Hitung nomor urut berikutnya berdasarkan barcode terakhir per kombinasi PREFIX-KATEGORI
+        $existingCodes = BookCopy::query()
+            ->pluck('kode_barcode')
+            ->all();
+
+        $maxByCodeKey = [];
+        foreach ($existingCodes as $code) {
+            if (preg_match('/^([A-Za-z0-9]+)-([A-Za-z0-9]+)-(\d+)/', (string) $code, $matches)) {
+                $key = strtoupper($matches[1]) . '-' . strtoupper($matches[2]);
+                $num = (int) $matches[3];
+                if (! isset($maxByCodeKey[$key]) || $num > $maxByCodeKey[$key]) {
+                    $maxByCodeKey[$key] = $num;
+                }
+            }
+        }
+
+        $nextStartNumbers = [];
+        foreach ($maxByCodeKey as $key => $maxNum) {
+            $nextStartNumbers[$key] = $maxNum + 1;
+        }
+
+        return view('copies.index', compact('copies', 'books', 'racks', 'nextStartNumbers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,9 +83,9 @@ class BookCopyController extends Controller
                 $book = Book::query()->lockForUpdate()->findOrFail((int) $validated['id_buku']);
                 $existingCopiesCount = BookCopy::query()->where('id_buku', $book->id)->count();
 
-                if ($existingCopiesCount >= (int) $book->total_stok) {
+                if ((int) $book->total_stok > 0 && $existingCopiesCount >= (int) $book->total_stok) {
                     throw ValidationException::withMessages([
-                        'id_buku' => "Jumlah eksemplar untuk buku \"{$book->judul}\" sudah mencapai batas total stok ({$book->total_stok}). Perbarui total stok buku terlebih dahulu jika ingin menambah eksemplar.",
+                        'id_buku' => "Jumlah eksemplar untuk buku \"{$book->judul}\" sudah mencapai batas total stok ({$book->total_stok}).",
                     ]);
                 }
 
@@ -83,6 +104,93 @@ class BookCopyController extends Controller
         return redirect()->route('copies.index')->with('success', 'Data eksemplar buku berhasil ditambahkan.');
     }
 
+    public function bulkStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'id_buku' => ['required', 'integer', Rule::exists('books', 'id')],
+            'id_rak' => ['required', 'integer', Rule::exists('rak_buku', 'id')],
+            'prefix_kode' => ['nullable', 'string', 'max:10', 'alpha_num'],
+            'kode_kategori' => ['nullable', 'string', 'max:6', 'alpha_num'],
+            'start_number' => ['required', 'integer', 'min:1', 'max:999999'],
+            'jumlah_stok' => ['required', 'integer', 'min:1', 'max:2000'],
+            'kondisi' => ['required', Rule::in(['Bagus', 'Rusak', 'Hilang'])],
+            'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Perawatan'])],
+        ], [
+            'id_buku.required' => 'Pilih buku terlebih dahulu.',
+            'id_rak.required' => 'Pilih rak terlebih dahulu.',
+            'start_number.required' => 'Masukkan angka awal barcode.',
+            'jumlah_stok.required' => 'Masukkan jumlah stok/eksemplar yang ingin dibuat.',
+        ]);
+
+        $bookId = (int) $validated['id_buku'];
+        $rackId = (int) $validated['id_rak'];
+        $startNumber = (int) $validated['start_number'];
+        $quantity = (int) $validated['jumlah_stok'];
+        $prefix = strtoupper(trim((string) ($validated['prefix_kode'] ?? 'BK'))) ?: 'BK';
+        $kondisi = (string) $validated['kondisi'];
+        $status = (string) $validated['status'];
+
+        $book = Book::query()->with('categories')->findOrFail($bookId);
+
+        // Gunakan kode kategori manual jika diisi, jika tidak ambil 1 kategori pertama buku
+        $catCodeInput = strtoupper(trim((string) ($validated['kode_kategori'] ?? '')));
+        if ($catCodeInput !== '') {
+            $categoryCode = $catCodeInput;
+        } else {
+            $firstCategoryName = (string) ($book->categories->sortBy('id')->first()?->nama_kategori ?? '');
+            $lettersOnly = preg_replace('/[^A-Za-z]/', '', $firstCategoryName) ?? '';
+            $categoryCode = $lettersOnly !== ''
+                ? strtoupper(substr(str_pad($lettersOnly, 3, 'X'), 0, 3))
+                : 'GEN';
+        }
+
+        $barcodes = [];
+        for ($i = 0; $i < $quantity; $i++) {
+            $seq = $startNumber + $i;
+            $barcodes[] = sprintf('%s-%s-%04d', $prefix, $categoryCode, $seq);
+        }
+
+        $existingBarcodes = BookCopy::query()
+            ->whereIn('kode_barcode', $barcodes)
+            ->pluck('kode_barcode')
+            ->all();
+
+        if ($existingBarcodes !== []) {
+            $sample = implode(', ', array_slice($existingBarcodes, 0, 5));
+
+            return redirect()
+                ->route('copies.index')
+                ->withInput()
+                ->with('center_notification_title', 'Barcode Sudah Terdaftar')
+                ->with('center_notification', "Gagal generate {$quantity} eksemplar karena barcode berikut sudah ada di database: {$sample}. Ubah angka awal atau kode kategori.");
+        }
+
+        $rows = [];
+        foreach ($barcodes as $code) {
+            $rows[] = [
+                'id_buku' => $bookId,
+                'id_rak' => $rackId,
+                'kode_barcode' => $code,
+                'kondisi' => $kondisi,
+                'status' => $status,
+            ];
+        }
+
+        DB::transaction(function () use ($rows, $bookId): void {
+            foreach (array_chunk($rows, 200) as $chunk) {
+                BookCopy::query()->insert($chunk);
+            }
+            $this->syncBookStock($bookId);
+        });
+
+        $firstCode = $barcodes[0];
+        $lastCode = $barcodes[count($barcodes) - 1];
+
+        return redirect()
+            ->route('copies.index')
+            ->with('success', "{$quantity} eksemplar buku \"{$book->judul}\" berhasil ditambahkan ({$firstCode} s.d. {$lastCode}).");
+    }
+
     public function update(Request $request, BookCopy $copy): RedirectResponse
     {
         $validated = $request->validate([
@@ -98,17 +206,6 @@ class BookCopyController extends Controller
 
         try {
             DB::transaction(function () use ($copy, $validated, $oldBookId, $newBookId): void {
-                if ($oldBookId !== $newBookId) {
-                    $targetBook = Book::query()->lockForUpdate()->findOrFail($newBookId);
-                    $targetCopiesCount = BookCopy::query()->where('id_buku', $targetBook->id)->count();
-
-                    if ($targetCopiesCount >= (int) $targetBook->total_stok) {
-                        throw ValidationException::withMessages([
-                            'id_buku' => "Buku \"{$targetBook->judul}\" sudah mencapai batas total stok ({$targetBook->total_stok}) sehingga eksemplar tidak dapat dipindahkan ke buku ini.",
-                        ]);
-                    }
-                }
-
                 $copy->update($validated);
                 $this->syncBookStock($oldBookId);
 
@@ -120,9 +217,7 @@ class BookCopyController extends Controller
             return redirect()
                 ->route('copies.index')
                 ->withInput()
-                ->withErrors($e->errors())
-                ->with('center_notification_title', 'Batas Total Stok Tercapai')
-                ->with('center_notification', collect($e->errors())->flatten()->first());
+                ->withErrors($e->errors());
         }
 
         return redirect()->route('copies.index')->with('success', 'Data eksemplar buku berhasil diperbarui.');

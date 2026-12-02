@@ -5,8 +5,11 @@
                 Katalog Buku
             </h2>
             <a href="{{ route('books.create') }}"
-               class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 transition">
-                + Tambah Buku
+            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 active:scale-[0.99] transition">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>Tambah Buku</span>
             </a>
         </div>
     </x-slot>
@@ -73,9 +76,15 @@
                             @forelse ($books as $book)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-4 py-3">
-                                        <img src="{{ asset('storage/' . $book->cover_image) }}"
-                                             alt="{{ $book->judul }}"
-                                             class="w-12 h-16 object-cover rounded border">
+                                        @if ($book->cover_image)
+                                            <img src="{{ asset('storage/' . $book->cover_image) }}"
+                                                 alt="{{ $book->judul }}"
+                                                 class="w-12 h-16 object-cover rounded border">
+                                        @else
+                                            <div class="w-12 h-16 rounded border bg-slate-100 text-slate-400 text-[10px] flex items-center justify-center">
+                                                No Cover
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-semibold text-gray-900">{{ $book->judul }}</div>
@@ -103,13 +112,15 @@
                                         <span class="text-gray-400">/ {{ $book->total_stok }}</span>
                                     </td>
                                     <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                                        <a href="{{ route('copies.index', ['book_id' => $book->id]) }}"
+                                           class="text-emerald-600 hover:text-emerald-800 font-medium">Stok</a>
                                         <a href="{{ route('books.edit', $book) }}"
                                            class="text-indigo-600 hover:text-indigo-900 font-medium">Edit</a>
                                         <form action="{{ route('books.destroy', $book) }}" method="POST" class="inline"
                                               onsubmit="return confirm('Hapus buku ini?')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="text-rose-600 hover:text-rose-800 font-medium">
+                                            <button type="submit" class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">
                                                 Hapus
                                             </button>
                                         </form>

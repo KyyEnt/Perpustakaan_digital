@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-
-use App\Models\Rack;
 use App\Models\Author;
 use App\Models\Book;
 use App\Models\BookCopy;
@@ -13,7 +11,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -66,8 +63,6 @@ class BookController extends Controller
             'edisi' => ['nullable', 'string', 'max:100'],
             'jumlah_halaman' => ['required', 'integer', 'min:1'],
             'bahasa' => ['nullable', 'string', 'max:50'],
-            'total_stok' => ['required', 'integer', 'min:0'],
-            'stok_tersedia' => ['nullable', 'integer', 'min:0', 'lte:total_stok'],
             'author_ids' => ['required', 'array', 'min:1'],
             'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
             'category_ids' => ['required', 'array', 'min:1'],
@@ -75,10 +70,8 @@ class BookController extends Controller
         ]);
 
         $coverPath = $request->file('cover_image')->store('covers', 'public');
-        $totalStok = (int) $validated['total_stok'];
-        $stokTersedia = isset($validated['stok_tersedia']) ? (int) $validated['stok_tersedia'] : $totalStok;
 
-        DB::transaction(function () use ($validated, $coverPath, $totalStok, $stokTersedia): void {
+        DB::transaction(function () use ($validated, $coverPath): void {
             $book = Book::query()->create([
                 'judul' => $validated['judul'],
                 'isbn' => $validated['isbn'],
@@ -89,19 +82,16 @@ class BookController extends Controller
                 'edisi' => $validated['edisi'] ?? null,
                 'jumlah_halaman' => (int) $validated['jumlah_halaman'],
                 'bahasa' => $validated['bahasa'] ?? 'Indonesia',
-                'stok_tersedia' => $stokTersedia,
-                'total_stok' => $totalStok,
+                'stok_tersedia' => 0,
+                'total_stok' => 0,
             ]);
 
             $book->authors()->sync($validated['author_ids']);
             $book->categories()->sync($validated['category_ids']);
-
-            if ($totalStok > 0) {
-                $this->generateCopies($book, $totalStok);
-            }
         });
 
-        return redirect()->route('books.index')->with('success', 'Data buku dan eksemplar berhasil ditambahkan.');
+        return redirect()->route('copies.index', ['book_id' => Book::query()->where('isbn', $validated['isbn'])->value('id')])
+            ->with('success', 'Identitas buku berhasil disimpan. Silakan tambahkan stok/eksemplar pada halaman ini.');
     }
 
     public function edit(Book $book): View
@@ -126,8 +116,6 @@ class BookController extends Controller
             'edisi' => ['nullable', 'string', 'max:100'],
             'jumlah_halaman' => ['required', 'integer', 'min:1'],
             'bahasa' => ['nullable', 'string', 'max:50'],
-            'total_stok' => ['required', 'integer', 'min:0'],
-            'stok_tersedia' => ['required', 'integer', 'min:0', 'lte:total_stok'],
             'author_ids' => ['required', 'array', 'min:1'],
             'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
             'category_ids' => ['required', 'array', 'min:1'],
@@ -143,14 +131,12 @@ class BookController extends Controller
         }
 
         DB::transaction(function () use ($book, $validated, $coverPath): void {
-            $oldTotal = (int) $book->total_stok;
-            $newTotal = (int) $validated['total_stok'];
-            $diff = $newTotal - $oldTotal;
-
-            $newAvailable = (int) $validated['stok_tersedia'];
-            if ($diff > 0) {
-                $newAvailable = min($newTotal, $newAvailable + $diff);
-            }
+            $totalStok = BookCopy::query()->where('id_buku', $book->id)->count();
+            $stokTersedia = BookCopy::query()
+                ->where('id_buku', $book->id)
+                ->where('status', 'Tersedia')
+                ->where('kondisi', '!=', 'Hilang')
+                ->count();
 
             $book->update([
                 'judul' => $validated['judul'],
@@ -162,52 +148,25 @@ class BookController extends Controller
                 'edisi' => $validated['edisi'] ?? null,
                 'jumlah_halaman' => (int) $validated['jumlah_halaman'],
                 'bahasa' => $validated['bahasa'] ?? 'Indonesia',
-                'stok_tersedia' => $newAvailable,
-                'total_stok' => $newTotal,
+                'stok_tersedia' => $stokTersedia,
+                'total_stok' => $totalStok,
             ]);
 
             $book->authors()->sync($validated['author_ids']);
             $book->categories()->sync($validated['category_ids']);
-
-            if ($diff > 0) {
-                $this->generateCopies($book, $diff);
-            }
         });
 
-        return redirect()->route('books.index')->with('success', 'Data buku berhasil diperbarui.');
+        return redirect()->route('books.index')->with('success', 'Data identitas buku berhasil diperbarui.');
     }
 
     public function destroy(Book $book): RedirectResponse
     {
+        if ($book->cover_image && Storage::disk('public')->exists($book->cover_image)) {
+            Storage::disk('public')->delete($book->cover_image);
+        }
+
         $book->delete();
 
         return redirect()->route('books.index')->with('success', 'Data buku berhasil dihapus.');
-    }
-
-    private function generateCopies(Book $book, int $quantity): void
-    {
-        $defaultRackId = Rack::query()->orderBy('id')->value('id');
-        if (! $defaultRackId) {
-            return;
-        }
-
-        $existingCount = BookCopy::query()->where('id_buku', $book->id)->count();
-        $prefix = 'BC' . str_pad((string) $book->id, 4, '0', STR_PAD_LEFT);
-        $rows = [];
-
-        for ($i = 1; $i <= $quantity; $i++) {
-            $seq = $existingCount + $i;
-            $rows[] = [
-                'id_buku' => $book->id,
-                'id_rak' => $defaultRackId,
-                'kode_barcode' => $prefix . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT) . '-' . strtoupper(Str::random(3)),
-                'kondisi' => 'Bagus',
-                'status' => 'Tersedia',
-            ];
-        }
-
-        foreach (array_chunk($rows, 200) as $chunk) {
-            BookCopy::query()->insert($chunk);
-        }
     }
 }

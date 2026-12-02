@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\BookCopyController;
@@ -59,6 +60,12 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+    });
+
     Route::resource('authors', AuthorController::class)->except(['create', 'show', 'edit']);
     Route::resource('publishers', PublisherController::class)->except(['create', 'show', 'edit']);
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
@@ -72,6 +79,7 @@ Route::middleware('auth')->group(function () {
     Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
     Route::resource('ebooks', EbookController::class)->except(['create', 'show', 'edit', 'update']);
 
+    Route::post('copies/bulk-store', [BookCopyController::class, 'bulkStore'])->name('copies.bulk-store');
     Route::delete('copies/bulk-destroy', [BookCopyController::class, 'bulkDestroy'])->name('copies.bulk-destroy');
     Route::delete('copies/bulk-destroy-by-count', [BookCopyController::class, 'bulkDestroyByCount'])->name('copies.bulk-destroy-by-count');
     Route::resource('copies', BookCopyController::class)->except(['create', 'show', 'edit']);
