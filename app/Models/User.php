@@ -51,6 +51,10 @@ class User extends Authenticatable
 
     public function hasRole(string $roleName): bool
     {
-        return $this->role?->role === $roleName;
+        $currentRole = $this->relationLoaded('role')
+            ? $this->role?->role
+            : $this->role()->value('role');
+
+        return strtolower((string) $currentRole) === strtolower($roleName);
     }
 }

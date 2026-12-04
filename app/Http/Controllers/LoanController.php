@@ -72,6 +72,54 @@ class LoanController extends Controller
         return view('loans.index', compact('loans', 'members', 'availableCopies'));
     }
 
+    public function returnsIndex(Request $request): View
+    {
+        $query = Loan::query()
+            ->with(['member.user', 'officer', 'details.copy.book'])
+            ->where('status', 'aktif')
+            ->latest('id');
+
+        if ($request->filled('search')) {
+            $search = (string) $request->string('search');
+            $query->where(function ($q) use ($search): void {
+                $q->where('kode_transaksi', 'like', "%{$search}%")
+                    ->orWhereHas('member', fn ($m) => $m->where('no_kartu_member', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%")));
+            });
+        }
+
+        $activeLoans = $query->paginate(10)->withQueryString();
+
+        return view('returns.index', compact('activeLoans'));
+    }
+
+    public function finesIndex(Request $request): View
+    {
+        $query = Fine::query()
+            ->with(['returnDetail.loanDetail.loan.member.user', 'returnDetail.loanDetail.copy.book'])
+            ->latest('id');
+
+        if ($request->filled('status_pembayaran')) {
+            $query->where('status_pembayaran', (string) $request->string('status_pembayaran'));
+        }
+
+        if ($request->filled('search')) {
+            $search = (string) $request->string('search');
+            $query->where(function ($q) use ($search): void {
+                $q->where('jenis_denda', 'like', "%{$search}%")
+                    ->orWhereHas('returnDetail.loanDetail.loan', fn ($l) => $l->where('kode_transaksi', 'like', "%{$search}%")
+                        ->orWhereHas('member', fn ($m) => $m->where('no_kartu_member', 'like', "%{$search}%")
+                            ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%"))))
+                    ->orWhereHas('returnDetail.loanDetail.copy', fn ($c) => $c->where('kode_barcode', 'like', "%{$search}%")
+                        ->orWhereHas('book', fn ($b) => $b->where('judul', 'like', "%{$search}%")));
+            });
+        }
+
+        $fines = $query->paginate(10)->withQueryString();
+
+        return view('fines.index', compact('fines'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -157,7 +205,8 @@ class LoanController extends Controller
     public function processReturn(Request $request, Loan $loan): RedirectResponse
     {
         if ($loan->status === 'selesai') {
-            return back()
+            return redirect()
+                ->route('returns.index')
                 ->with('center_notification_title', 'Status Transaksi')
                 ->with('center_notification', 'Transaksi peminjaman ini sudah selesai.');
         }
@@ -271,7 +320,7 @@ class LoanController extends Controller
             }
         });
 
-        return redirect()->route('loans.index')->with('success', 'Pengembalian buku berhasil diproses.');
+        return redirect()->route('returns.index')->with('success', 'Pengembalian buku berhasil diproses.');
     }
 
     public function payFine(Request $request, Fine $fine): RedirectResponse
@@ -286,7 +335,7 @@ class LoanController extends Controller
 
         if ($sisaDenda <= 0) {
             return redirect()
-                ->route('loans.index')
+                ->route('fines.index')
                 ->with('center_notification_title', 'Status Denda')
                 ->with('center_notification', 'Denda ini sudah lunas.');
         }
@@ -313,13 +362,13 @@ class LoanController extends Controller
             $formattedKembalian = number_format($kembalian, 0, ',', '.');
 
             return redirect()
-                ->route('loans.index')
+                ->route('fines.index')
                 ->with('success', 'Pembayaran denda berhasil dicatat.')
                 ->with('center_notification_title', 'Uang Kembalian Denda')
                 ->with('center_notification', "Pembayaran diterima. Uang kembalian untuk anggota: Rp {$formattedKembalian}.");
         }
 
-        return redirect()->route('loans.index')->with('success', 'Pembayaran denda berhasil diperbarui.');
+        return redirect()->route('fines.index')->with('success', 'Pembayaran denda berhasil diperbarui.');
     }
 
     private function generateLoanCode(): string

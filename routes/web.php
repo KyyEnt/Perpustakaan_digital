@@ -62,6 +62,8 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('users/staff/create', [AdminUserController::class, 'createStaff'])->name('users.staff.create');
+        Route::post('users/staff', [AdminUserController::class, 'storeStaff'])->name('users.staff.store');
         Route::get('users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
         Route::put('users/{user}', [AdminUserController::class, 'update'])->name('users.update');
     });
@@ -71,9 +73,16 @@ Route::middleware('auth')->group(function () {
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
     Route::resource('racks', RackController::class)->except(['create', 'show', 'edit']);
 
+    // 1. Peminjaman
     Route::get('loans', [LoanController::class, 'index'])->name('loans.index');
     Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
+
+    // 2. Pengembalian
+    Route::get('returns', [LoanController::class, 'returnsIndex'])->name('returns.index');
     Route::post('loans/{loan}/return', [LoanController::class, 'processReturn'])->name('loans.return');
+
+    // 3. Denda
+    Route::get('fines', [LoanController::class, 'finesIndex'])->name('fines.index');
     Route::patch('fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
 
     Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');

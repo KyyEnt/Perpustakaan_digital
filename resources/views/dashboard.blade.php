@@ -72,113 +72,153 @@
         </div>
     </x-slot>
 
-    <div x-data="{ alertOpen: false }" @keydown.escape.window="alertOpen = false" class="space-y-8 pb-6">
-
-        {{-- JENDELA MENGAMBANG PERINGATAN JATUH TEMPO --}}
+    <div
+        x-data="{
+            alertOpen: false,
+            openAlert() {
+                this.alertOpen = true;
+                document.documentElement.style.overflow = 'hidden';
+                document.body.style.overflow = 'hidden';
+            },
+            closeAlert() {
+                this.alertOpen = false;
+                document.documentElement.style.overflow = '';
+                document.body.style.overflow = '';
+            }
+        }"
+        @keydown.escape.window="if (alertOpen) closeAlert()"
+        class="space-y-8 pb-6"
+    >
+        {{-- POP-UP LAYAR PENUH PERINGATAN JATUH TEMPO --}}
         <div
             x-show="alertOpen"
             x-cloak
-            style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9999;"
-            class="w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-5 text-slate-900 shadow-2xl border border-amber-200 ring-1 ring-black/5"
+            @click.self="closeAlert()"
+            style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.72);"
+            class="flex items-start sm:items-center justify-center p-4 sm:py-6"
             role="dialog"
-            aria-modal="false"
+            aria-modal="true"
+            aria-labelledby="modal-due-alert-title"
         >
-            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                        </svg>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">{{ __('Peringatan Jatuh Tempo Peminjaman') }}</h3>
-                        <p class="text-xs text-slate-500">{{ __('Transaksi yang sudah jatuh tempo atau mendekati jatuh tempo') }}</p>
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    @click="alertOpen = false"
-                    aria-label="Tutup jendela"
-                    class="text-slate-400 hover:text-slate-600 transition cursor-pointer"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
+            <div class="w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
+                <div class="h-1.5 w-full shrink-0 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"></div>
 
-            <div class="mt-3 max-h-72 overflow-y-auto space-y-2.5 pr-1">
-                @forelse ($alertLoans as $loan)
-                    @php
-                        $dueDate = \Carbon\Carbon::parse($loan->tgl_jatuh_tempo)->startOfDay();
-                        $isOverdue = $dueDate->lt($todayStart);
-                        $daysDiff = $dueDate->diffInDays($todayStart);
-                        $borrowedTitles = optional($loan->details)
-                            ->where('status', 'dipinjam')
-                            ->map(fn ($d) => $d->copy?->book?->judul)
-                            ->filter()
-                            ->unique()
-                            ->join(', ');
-                    @endphp
-                    <div class="rounded-xl border {{ $isOverdue ? 'border-rose-200 bg-rose-50/70' : 'border-amber-200 bg-amber-50/70' }} p-3 text-xs space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-slate-900">{{ $loan->kode_transaksi }}</span>
-                            <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' }}">
-                                @if ($isOverdue)
-                                    Terlambat {{ $daysDiff }} hari
-                                @elseif ($dueDate->isToday())
-                                    Jatuh tempo hari ini
-                                @else
-                                    Jatuh tempo {{ $daysDiff }} hari lagi
-                                @endif
-                            </span>
+                <div class="flex items-start justify-between gap-4 shrink-0 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+                    <div class="flex items-start gap-3">
+                        <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-200/80">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                            </svg>
                         </div>
-                        <p class="text-slate-700">
-                            Peminjam: <strong>{{ $loan->member?->user?->nama ?? 'Anggota' }}</strong>
-                            ({{ $loan->member?->no_kartu_member ?? '-' }})
-                        </p>
-                        <p class="text-slate-600">
-                            Jatuh tempo: <strong>{{ $dueDate->format('d/m/Y') }}</strong>
-                            @if ($borrowedTitles)
-                                • Buku: <span class="font-medium">{{ $borrowedTitles }}</span>
-                            @endif
-                        </p>
-                        @if ($hasLoansRoute)
-                            <div class="pt-1 flex justify-end">
-                                <a
-                                    href="{{ route('loans.index', ['loan_id' => $loan->id]) }}"
-                                    class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700 transition"
-                                >
-                                    Buka Peminjaman #{{ $loan->id }}
-                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                                    </svg>
-                                </a>
-                            </div>
-                        @endif
+                        <div>
+                            <h3 id="modal-due-alert-title" class="text-base font-bold text-slate-900">
+                                {{ __('Peringatan Jatuh Tempo Peminjaman') }}
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                {{ __('Transaksi aktif yang sudah jatuh tempo atau mendekati jatuh tempo') }}
+                            </p>
+                        </div>
                     </div>
-                @empty
-                    <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 text-center text-xs text-slate-500">
-                        {{ __('Tidak ada peminjaman aktif yang mendekati atau melewati jatuh tempo.') }}
-                    </div>
-                @endforelse
-            </div>
 
-            <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                @if ($hasLoansRoute)
-                    <a href="{{ route('loans.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">
-                        {{ __('Lihat semua transaksi peminjaman') }}
-                    </a>
-                @else
-                    <span></span>
-                @endif
-                <button
-                    type="button"
-                    @click="alertOpen = false"
-                    class="rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition cursor-pointer"
-                >
-                    {{ __('Tutup') }}
-                </button>
+                    <button
+                        type="button"
+                        @click="closeAlert()"
+                        aria-label="Tutup pop-up"
+                        class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
+                    >
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-50/90 to-orange-50/70 border border-amber-200/70 px-4 py-2.5">
+                        <span class="text-xs font-semibold text-amber-950 flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                            {{ __('Ringkasan Transaksi Perlu Perhatian') }}
+                        </span>
+                        <span class="text-xs font-mono font-bold text-amber-800 bg-white/90 px-3 py-1 rounded-lg border border-amber-200/60">
+                            {{ $alertCount }} {{ __('Transaksi') }}
+                        </span>
+                    </div>
+
+                    @forelse ($alertLoans as $loan)
+                        @php
+                            $dueDate = \Carbon\Carbon::parse($loan->tgl_jatuh_tempo)->startOfDay();
+                            $isOverdue = $dueDate->lt($todayStart);
+                            $daysDiff = $dueDate->diffInDays($todayStart);
+                            $borrowedTitles = optional($loan->details)
+                                ->where('status', 'dipinjam')
+                                ->map(fn ($d) => $d->copy?->book?->judul)
+                                ->filter()
+                                ->unique()
+                                ->join(', ');
+                        @endphp
+                        <div class="rounded-2xl border {{ $isOverdue ? 'border-rose-200 bg-rose-50/60' : 'border-amber-200 bg-amber-50/60' }} p-4 text-xs space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-mono text-sm font-bold text-slate-900">{{ $loan->kode_transaksi }}</span>
+                                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' }}">
+                                    @if ($isOverdue)
+                                        Terlambat {{ $daysDiff }} hari
+                                    @elseif ($dueDate->isToday())
+                                        Jatuh tempo hari ini
+                                    @else
+                                        Jatuh tempo {{ $daysDiff }} hari lagi
+                                    @endif
+                                </span>
+                            </div>
+
+                            <p class="text-slate-700">
+                                Peminjam: <strong class="text-slate-900">{{ $loan->member?->user?->nama ?? 'Anggota' }}</strong>
+                                <span class="font-mono text-slate-500">({{ $loan->member?->no_kartu_member ?? '-' }})</span>
+                            </p>
+
+                            <p class="text-slate-600">
+                                Jatuh tempo: <strong class="text-slate-800">{{ $dueDate->format('d/m/Y') }}</strong>
+                                @if ($borrowedTitles)
+                                    • Buku: <span class="font-medium text-slate-800">{{ $borrowedTitles }}</span>
+                                @endif
+                            </p>
+
+                            @if ($hasLoansRoute)
+                                <div class="pt-1 flex justify-end">
+                                    <a
+                                        href="{{ route('loans.index', ['loan_id' => $loan->id]) }}"
+                                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition"
+                                    >
+                                        <span>Buka Peminjaman #{{ $loan->id }}</span>
+                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                        </svg>
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                            {{ __('Tidak ada peminjaman aktif yang mendekati atau melewati jatuh tempo.') }}
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 bg-slate-50/50">
+                    @if ($hasLoansRoute)
+                        <a href="{{ route('loans.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">
+                            {{ __('Lihat semua transaksi peminjaman') }}
+                        </a>
+                    @else
+                        <span></span>
+                    @endif
+
+                    <button
+                        type="button"
+                        @click="closeAlert()"
+                        class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+                    >
+                        {{ __('Tutup') }}
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -235,7 +275,7 @@
 
                             <button
                                 type="button"
-                                @click="alertOpen = true"
+                                @click="openAlert()"
                                 class="relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white ring-1 transition cursor-pointer {{ $alertCount > 0 ? 'bg-amber-500/90 hover:bg-amber-500 ring-amber-300/40' : 'bg-white/10 hover:bg-white/20 ring-white/20' }}"
                                 title="{{ __('Peringatan Jatuh Tempo') }}"
                             >
