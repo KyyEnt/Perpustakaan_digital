@@ -32,16 +32,16 @@
         </div>
     </x-slot>
 
-    <!-- Notifikasi Jendela Mengambang di Tengah Layar -->
+    <!-- Notifikasi Jendela Mengambang di Tengah Layar (Sudah Diperbaiki Posisinya) -->
     @if (session('center_notification'))
         <div
             x-data="{ open: true }"
             x-show="open"
             x-cloak
-            style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99999; background-color: rgba(2, 6, 23, 0.72); display: flex; align-items: center; justify-content: center; padding: 1rem;"
+            class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/70 p-4"
             role="alert"
         >
-            <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-rose-200/90 overflow-hidden">
+            <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-rose-200/90 overflow-hidden animate-in fade-in zoom-in duration-200">
                 <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500"></div>
                 <div class="p-6">
                     <div class="flex items-start gap-4">
@@ -90,61 +90,52 @@
 
     @php
         $booksMeta = $books->map(function ($b) {
-            $firstCat = $b->categories?->sortBy('id')->first()?->nama_kategori ?? '';
-            $letters = preg_replace('/[^A-Za-z]/', '', (string) $firstCat) ?? '';
-            $catCode = $letters !== '' ? strtoupper(substr(str_pad($letters, 3, 'X'), 0, 3)) : 'GEN';
+            $cleanTitle = preg_replace('/[^A-Za-z]/', '', $b->judul ?? '');
+            $letters = strlen($cleanTitle) >= 3 ? strtoupper(substr($cleanTitle, 0, 3)) : str_pad(strtoupper($cleanTitle), 3, 'X');
+            
+            $cleanIsbn = preg_replace('/[^0-9]/', '', $b->isbn ?? '');
+            $isbnDigits = strlen($cleanIsbn) >= 3 ? substr($cleanIsbn, 0, 3) : str_pad($cleanIsbn, 3, '0', STR_PAD_LEFT);
+
             return [
                 'id' => (string) $b->id,
-                'catCode' => $catCode,
+                'letters' => $letters,
+                'isbnDigits' => $isbnDigits,
             ];
         })->keyBy('id');
 
         $nextStartMap = $nextStartNumbers ?? [];
 
-        $openAddOnLoad = $errors->hasAny(['id_buku', 'id_rak', 'prefix_kode', 'kode_kategori', 'start_number', 'jumlah_stok', 'kondisi', 'status']);
+        $openAddOnLoad = $errors->hasAny(['id_buku', 'id_rak', 'jumlah_stok', 'kondisi', 'status']);
         $openDeleteOnLoad = $errors->hasAny(['target_book_id', 'delete_count']);
     @endphp
 
-    <!-- Pop-up 1 Layar Penuh: Generate & Tambah Stok -->
+    <!-- Pop-up 1: Generate & Tambah Stok Otomatis -->
     <div
         x-data="{
             open: {{ $openAddOnLoad ? 'true' : 'false' }},
             booksMeta: @js($booksMeta),
             nextStartMap: @js($nextStartMap),
             selectedBookId: '{{ old('id_buku', request('book_id', '')) }}',
-            prefix: '{{ old('prefix_kode', 'BK') }}',
-            catOverride: '{{ old('kode_kategori', '') }}',
-            startNum: {{ (int) old('start_number', 1) }},
-            qty: {{ (int) old('jumlah_stok', 100) }},
-            manualStartEdited: false,
-            get activeCatCode() {
-                const ov = (this.catOverride || '').trim().toUpperCase();
-                if (ov) return ov;
+            qty: {{ (int) old('jumlah_stok', 10) }},
+            get activeLetters() {
                 if (this.selectedBookId && this.booksMeta[this.selectedBookId]) {
-                    return this.booksMeta[this.selectedBookId].catCode;
+                    return this.booksMeta[this.selectedBookId].letters;
                 }
-                return 'NVL';
+                return 'BKS';
             },
-            get activePrefix() {
-                return ((this.prefix || 'BK').trim().toUpperCase()) || 'BK';
+            get activeIsbnDigits() {
+                if (this.selectedBookId && this.booksMeta[this.selectedBookId]) {
+                    return this.booksMeta[this.selectedBookId].isbnDigits;
+                }
+                return '000';
             },
             get codeKey() {
-                return `${this.activePrefix}-${this.activeCatCode}`;
-            },
-            get hasExistingCode() {
-                const raw = this.nextStartMap ? this.nextStartMap[this.codeKey] : undefined;
-                const next = parseInt(raw, 10);
-                return !Number.isNaN(next) && next > 1;
+                return `${this.activeLetters}-${this.activeIsbnDigits}`;
             },
             get suggestedStartNum() {
                 const raw = this.nextStartMap ? this.nextStartMap[this.codeKey] : undefined;
                 const next = parseInt(raw, 10);
                 return Number.isNaN(next) || next < 1 ? 1 : next;
-            },
-            syncStartNumber(force = false) {
-                if (force || !this.manualStartEdited) {
-                    this.startNum = this.suggestedStartNum;
-                }
             },
             showModal() {
                 this.open = true;
@@ -157,29 +148,22 @@
                 document.body.style.overflow = '';
             },
             init() {
-                @if (!old('start_number'))
-                    this.syncStartNumber(true);
-                @endif
                 if (this.open) {
                     document.documentElement.style.overflow = 'hidden';
                     document.body.style.overflow = 'hidden';
                 }
-                this.$watch('codeKey', () => {
-                    this.manualStartEdited = false;
-                    this.syncStartNumber(true);
-                });
             },
             pad4(n) {
                 const num = Math.max(1, parseInt(n || 1, 10));
                 return String(num).padStart(4, '0');
             },
             get firstBarcode() {
-                return `${this.activePrefix}-${this.activeCatCode}-${this.pad4(this.startNum)}`;
+                return `${this.activeLetters}-${this.activeIsbnDigits}-${this.pad4(this.suggestedStartNum)}`;
             },
             get lastBarcode() {
-                const s = Math.max(1, parseInt(this.startNum || 1, 10));
+                const s = Math.max(1, parseInt(this.suggestedStartNum || 1, 10));
                 const q = Math.max(1, parseInt(this.qty || 1, 10));
-                return `${this.activePrefix}-${this.activeCatCode}-${this.pad4(s + q - 1)}`;
+                return `${this.activeLetters}-${this.activeIsbnDigits}-${this.pad4(s + q - 1)}`;
             }
         }"
         @open-bulk-add-modal.window="showModal()"
@@ -191,7 +175,7 @@
         aria-modal="true"
         aria-labelledby="modal-bulk-add-title"
     >
-        <div class="w-full max-w-3xl my-auto rounded-2xl bg-white shadow-2xl border border-slate-200/90 overflow-hidden">
+        <div class="w-full max-w-2xl my-auto rounded-2xl bg-white shadow-2xl border border-slate-200/90 overflow-hidden">
             <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
 
             <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
@@ -203,16 +187,10 @@
                     </div>
                     <div>
                         <h3 id="modal-bulk-add-title" class="text-base font-bold text-slate-900">
-                            Tambah Stok & Generate Eksemplar Otomatis
+                            Tambah Stok & Generate Kode Otomatis
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Kode <span class="font-mono font-semibold text-slate-700" x-text="codeKey"></span>:
-                            <template x-if="hasExistingCode">
-                                <span>angka awal otomatis <span class="font-mono font-semibold text-indigo-600" x-text="suggestedStartNum"></span> (melanjutkan nomor terakhir).</span>
-                            </template>
-                            <template x-if="!hasExistingCode">
-                                <span>belum ada di database, angka awal otomatis <span class="font-mono font-semibold text-emerald-600">1</span>.</span>
-                            </template>
+                            Sistem merangkai kode dari Judul Buku & ISBN secara otomatis.
                         </p>
                     </div>
                 </div>
@@ -232,10 +210,11 @@
             <form method="POST" action="{{ route('copies.bulk-store') }}" class="p-5 sm:p-6 space-y-4">
                 @csrf
 
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-indigo-50/90 to-blue-50/70 border border-indigo-200/70 px-4 py-2.5">
+                <!-- Kotak Pratinjau Barcode Otomatis -->
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-indigo-50/90 to-blue-50/70 border border-indigo-200/70 px-4 py-3">
                     <span class="text-xs font-semibold text-indigo-950 flex items-center gap-2">
-                        <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
-                        Pratinjau Rentang Barcode
+                        <span class="h-2 w-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                        Pratinjau Kode Otomatis
                     </span>
                     <span class="text-xs sm:text-sm font-mono font-bold text-indigo-700 bg-white/90 px-3 py-1 rounded-lg border border-indigo-200/60">
                         <span x-text="firstBarcode"></span> s.d. <span x-text="lastBarcode"></span>
@@ -244,7 +223,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <x-input-label for="bulk_id_buku" value="Buku" class="text-xs" />
+                        <x-input-label for="bulk_id_buku" value="Pilih Buku" class="text-xs" />
                         <select id="bulk_id_buku" name="id_buku" x-model="selectedBookId" required
                                 class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm">
                             <option value="">-- Pilih Buku --</option>
@@ -258,7 +237,7 @@
                     </div>
 
                     <div>
-                        <x-input-label for="bulk_id_rak" value="Rak" class="text-xs" />
+                        <x-input-label for="bulk_id_rak" value="Pilih Rak Penyimpanan" class="text-xs" />
                         <select id="bulk_id_rak" name="id_rak" required
                                 class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm">
                             <option value="">-- Pilih Rak --</option>
@@ -272,38 +251,16 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                        <x-input-label for="prefix_kode" value="Kode Awal" class="text-xs" />
-                        <input id="prefix_kode" type="text" name="prefix_kode" x-model="prefix" maxlength="10"
-                               class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm uppercase font-mono" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="kode_kategori" value="Kode Kategori" class="text-xs" />
-                        <input id="kode_kategori" type="text" name="kode_kategori" x-model="catOverride" :placeholder="activeCatCode" maxlength="6"
-                               class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm uppercase font-mono" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="start_number" value="Angka Awal" class="text-xs" />
-                        <input id="start_number" type="number" name="start_number"
-                               x-model.number="startNum"
-                               @input="manualStartEdited = true"
-                               min="1" required
-                               class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="jumlah_stok" value="Jumlah Stok" class="text-xs" />
-                        <input id="jumlah_stok" type="number" name="jumlah_stok" x-model.number="qty" min="1" max="2000" required
-                               class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm" />
-                    </div>
+                <div>
+                    <x-input-label for="jumlah_stok" value="Jumlah Eksemplar yang Ingin Ditambahkan" class="text-xs" />
+                    <input id="jumlah_stok" type="number" name="jumlah_stok" x-model.number="qty" min="1" max="2000" required
+                           class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm" />
+                    <x-input-error :messages="$errors->get('jumlah_stok')" class="mt-1" />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <x-input-label for="bulk_kondisi" value="Kondisi" class="text-xs" />
+                        <x-input-label for="bulk_kondisi" value="Kondisi Buku" class="text-xs" />
                         <select id="bulk_kondisi" name="kondisi" required
                                 class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm">
                             @foreach (['Bagus', 'Rusak', 'Hilang'] as $kondisi)
@@ -313,7 +270,7 @@
                     </div>
 
                     <div>
-                        <x-input-label for="bulk_status" value="Status" class="text-xs" />
+                        <x-input-label for="bulk_status" value="Status Buku" class="text-xs" />
                         <select id="bulk_status" name="status" required
                                 class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm">
                             @foreach (['Tersedia', 'Dipinjam', 'Perawatan'] as $status)
@@ -323,27 +280,19 @@
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                     <button type="button"
-                            @click="manualStartEdited = false; syncStartNumber(true);"
-                            class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
-                        Reset Angka Otomatis
+                            @click="closeModal()"
+                            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+                        Batal
                     </button>
-
-                    <div class="flex items-center gap-2.5">
-                        <button type="button"
-                                @click="closeModal()"
-                                class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
-                            Batal
-                        </button>
-                        <x-primary-button class="justify-center rounded-xl">Generate & Tambah Stok</x-primary-button>
-                    </div>
+                    <x-primary-button class="justify-center rounded-xl">Generate & Tambah Stok</x-primary-button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Pop-up 1 Layar Penuh: Hapus Otomatis Berdasarkan Jumlah -->
+    <!-- Pop-up 2: Hapus Otomatis Berdasarkan Jumlah -->
     <div
         x-data="{
             open: {{ $openDeleteOnLoad ? 'true' : 'false' }},
@@ -406,7 +355,6 @@
             </div>
 
             <form method="POST" action="{{ route('copies.bulk-destroy-by-count') }}"
-                  onsubmit="return confirm('Yakin ingin menghapus otomatis sejumlah eksemplar dari buku yang dipilih?');"
                   class="p-5 sm:p-6 space-y-4">
                 @csrf
                 @method('DELETE')
@@ -507,13 +455,13 @@
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
                 <div class="p-6 space-y-5">
-                    <form method="GET" action="{{ route('copies.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-                        <div class="md:col-span-4">
-                            <x-text-input type="text" name="search" value="{{ request('search') }}" placeholder="Cari barcode, judul, atau rak..." class="w-full text-xs sm:text-sm rounded-xl" />
+                    <form method="GET" action="{{ route('copies.index') }}" id="filterForm" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
+                        <div class="md:col-span-5">
+                            <x-text-input type="text" id="searchInput" name="search" value="{{ request('search') }}" placeholder="Cari barcode, judul, atau rak..." class="w-full text-xs sm:text-sm rounded-xl" />
                         </div>
 
                         <div class="md:col-span-3">
-                            <select name="book_id" class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-xs sm:text-sm">
+                            <select name="book_id" id="bookFilter" class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-xs sm:text-sm">
                                 <option value="">Semua Buku</option>
                                 @foreach ($books as $book)
                                     <option value="{{ $book->id }}" @selected(request('book_id') == $book->id)>{{ $book->judul }}</option>
@@ -522,7 +470,7 @@
                         </div>
 
                         <div class="md:col-span-2">
-                            <select name="status" class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-xs sm:text-sm">
+                            <select name="status" id="statusFilter" class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-xs sm:text-sm">
                                 <option value="">Semua Status</option>
                                 @foreach (['Tersedia', 'Dipinjam', 'Perawatan'] as $status)
                                     <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
@@ -530,10 +478,9 @@
                             </select>
                         </div>
 
-                        <div class="md:col-span-3 flex items-center justify-end gap-2.5">
-                            <x-primary-button class="w-full justify-center rounded-xl py-2.5">Filter</x-primary-button>
+                        <div class="md:col-span-2 flex items-center justify-end gap-2.5">
                             @if (request()->hasAny(['search', 'book_id', 'status']))
-                                <a href="{{ route('copies.index') }}" class="inline-flex items-center justify-center px-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition">
+                                <a href="{{ route('copies.index') }}" class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition">
                                     Reset
                                 </a>
                             @endif
@@ -542,7 +489,6 @@
 
                     <!-- Bar Hapus Massal Checkbox -->
                     <form id="bulk-delete-form" method="POST" action="{{ route('copies.bulk-destroy') }}"
-                          onsubmit="return confirm('Hapus semua eksemplar yang dipilih? Stok buku terkait akan diperbarui otomatis.');"
                           class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200/70 bg-rose-50/50 px-4 py-3">
                         @csrf
                         @method('DELETE')
@@ -620,13 +566,12 @@
                                                         Simpan
                                                     </button>
                                                     <button type="submit" form="delete-copy-{{ $copy->id }}"
-                                                            onclick="return confirm('Hapus eksemplar ini?')"
                                                             class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-800 transition cursor-pointer">
                                                         Hapus
                                                     </button>
                                                 </div>
                                             </form>
-                                            <form id="delete-copy-{{ $copy->id }}" method="POST" action="{{ route('copies.destroy', $copy) }}" class="hidden">
+                                            <form id="delete-copy-{{ $copy->id }}" method="POST" action="{{ route('copies.destroy', $copy) }}" class="form-delete-single hidden">
                                                 @csrf
                                                 @method('DELETE')
                                             </form>
@@ -653,6 +598,8 @@
         </div>
     </div>
 
+    <!-- SweetAlert2 Script -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const selectAll = document.getElementById('select-all-copies');
@@ -686,6 +633,93 @@
             });
 
             syncSelectionState();
+
+            // 1. Auto-submit Pencarian Real-time saat mengetik
+            const searchInput = document.getElementById('searchInput');
+            let searchTimeout;
+            if (searchInput) {
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(() => {
+                        document.getElementById('filterForm').submit();
+                    }, 500); // Jeda 500ms
+                });
+            }
+
+            // 2. Auto-submit saat Filter Buku atau Status dipilih
+            ['bookFilter', 'statusFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', function () {
+                        document.getElementById('filterForm').submit();
+                    });
+                }
+            });
+
+            // 3. Konfirmasi Hapus Satuan dengan SweetAlert2
+            document.querySelectorAll('.form-delete-single').forEach(form => {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Hapus Eksemplar Ini?',
+                        text: "Data yang dihapus tidak dapat dikembalikan!",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e11d48',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Hapus!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.submit();
+                        }
+                    });
+                });
+            });
+
+            // 4. Konfirmasi Hapus Massal (Checkbox) dengan SweetAlert2
+            const bulkDeleteForm = document.getElementById('bulk-delete-form');
+            if (bulkDeleteForm) {
+                bulkDeleteForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Hapus Eksemplar Terpilih?',
+                        text: "Stok buku terkait akan diperbarui secara otomatis.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e11d48',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Hapus Semua!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            bulkDeleteForm.submit();
+                        }
+                    });
+                });
+            }
+
+            // 5. Konfirmasi Hapus Otomatis Berdasarkan Jumlah dengan SweetAlert2
+            const bulkDestroyByCountForm = document.querySelector('form[action="{{ route('copies.bulk-destroy-by-count') }}"]');
+            if (bulkDestroyByCountForm) {
+                bulkDestroyByCountForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Yakin Hapus Otomatis?',
+                        text: "Sistem akan memilih dan menghapus eksemplar terbaru dari buku yang dipilih.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e11d48',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Proses Hapus!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            bulkDestroyByCountForm.submit();
+                        }
+                    });
+                });
+            }
         });
     </script>
 </x-app-layout>

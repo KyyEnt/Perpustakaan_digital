@@ -23,10 +23,11 @@
             @endif
 
             <div class="bg-white shadow-sm sm:rounded-lg p-6">
-                <form method="GET" action="{{ route('books.index') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <form method="GET" action="{{ route('books.index') }}" id="filterForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div class="md:col-span-2">
                         <x-text-input
                             type="text"
+                            id="searchInput"
                             name="search"
                             value="{{ request('search') }}"
                             placeholder="Cari judul, ISBN, atau penulis..."
@@ -35,7 +36,7 @@
                     </div>
 
                     <div>
-                        <select name="category_id"
+                        <select name="category_id" id="categoryFilter"
                                 class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
                             <option value="">Semua Kategori</option>
                             @foreach ($categories as $category)
@@ -116,8 +117,8 @@
                                            class="text-emerald-600 hover:text-emerald-800 font-medium">Stok</a>
                                         <a href="{{ route('books.edit', $book) }}"
                                            class="text-indigo-600 hover:text-indigo-900 font-medium">Edit</a>
-                                        <form action="{{ route('books.destroy', $book) }}" method="POST" class="inline"
-                                              onsubmit="return confirm('Hapus buku ini?')">
+                                        
+                                        <form action="{{ route('books.destroy', $book) }}" method="POST" class="inline form-delete-book">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">
@@ -145,4 +146,51 @@
             </div>
         </div>
     </div>
+
+    <!-- SweetAlert2 Script -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Konfirmasi Hapus Buku dengan SweetAlert2
+            document.querySelectorAll('.form-delete-book').forEach(form => {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Hapus Buku Ini?',
+                        text: "Data buku beserta relasinya akan dihapus permanen.",
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e11d48', // Warna merah (rose-600)
+                        cancelButtonColor: '#64748b',   // Warna abu-abu (slate-500)
+                        confirmButtonText: 'Ya, Hapus!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            form.submit();
+                        }
+                    });
+                });
+            });
+
+            // 2. Auto-submit Pencarian Real-time saat mengetik
+            const searchInput = document.getElementById('searchInput');
+            let searchTimeout;
+            if (searchInput) {
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(() => {
+                        document.getElementById('filterForm').submit();
+                    }, 500); // Jeda 500ms
+                });
+            }
+
+            // 3. Auto-submit saat Kategori dipilih
+            const categoryFilter = document.getElementById('categoryFilter');
+            if (categoryFilter) {
+                categoryFilter.addEventListener('change', function () {
+                    document.getElementById('filterForm').submit();
+                });
+            }
+        });
+    </script>
 </x-app-layout>

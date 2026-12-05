@@ -44,15 +44,15 @@ class BookCopyController extends Controller
         $books = Book::query()->with('categories')->withCount('copies')->orderBy('judul')->get();
         $racks = Rack::query()->orderBy('kode_rak')->get();
 
-        // Hitung nomor urut berikutnya berdasarkan barcode terakhir per kombinasi PREFIX-KATEGORI
+        // Hitung nomor urut berikutnya berdasarkan barcode otomatis yang sudah ada per kombinasi LLL-DDD
         $existingCodes = BookCopy::query()
             ->pluck('kode_barcode')
             ->all();
 
         $maxByCodeKey = [];
         foreach ($existingCodes as $code) {
-            if (preg_match('/^([A-Za-z0-9]+)-([A-Za-z0-9]+)-(\d+)/', (string) $code, $matches)) {
-                $key = strtoupper($matches[1]) . '-' . strtoupper($matches[2]);
+            if (preg_match('/^([A-Za-z]+)-([0-9]+)-(\d+)/', (string) $code, $matches)) {
+                $key = strtoupper($matches[1]) . '-' . $matches[2];
                 $num = (int) $matches[3];
                 if (! isset($maxByCodeKey[$key]) || $num > $maxByCodeKey[$key]) {
                     $maxByCodeKey[$key] = $num;
@@ -109,47 +109,49 @@ class BookCopyController extends Controller
         $validated = $request->validate([
             'id_buku' => ['required', 'integer', Rule::exists('books', 'id')],
             'id_rak' => ['required', 'integer', Rule::exists('rak_buku', 'id')],
-            'prefix_kode' => ['nullable', 'string', 'max:10', 'alpha_num'],
-            'kode_kategori' => ['nullable', 'string', 'max:6', 'alpha_num'],
-            'start_number' => ['required', 'integer', 'min:1', 'max:999999'],
             'jumlah_stok' => ['required', 'integer', 'min:1', 'max:2000'],
             'kondisi' => ['required', Rule::in(['Bagus', 'Rusak', 'Hilang'])],
             'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Perawatan'])],
         ], [
             'id_buku.required' => 'Pilih buku terlebih dahulu.',
             'id_rak.required' => 'Pilih rak terlebih dahulu.',
-            'start_number.required' => 'Masukkan angka awal barcode.',
-            'jumlah_stok.required' => 'Masukkan jumlah stok/eksemplar yang ingin dibuat.',
+            'jumlah_stok.required' => 'Masukkan jumlah stok/eksemplar yang ingin ditambahkan.',
         ]);
 
         $bookId = (int) $validated['id_buku'];
         $rackId = (int) $validated['id_rak'];
-        $startNumber = (int) $validated['start_number'];
         $quantity = (int) $validated['jumlah_stok'];
-        $prefix = strtoupper(trim((string) ($validated['prefix_kode'] ?? 'BK'))) ?: 'BK';
         $kondisi = (string) $validated['kondisi'];
         $status = (string) $validated['status'];
 
-        $book = Book::query()->with('categories')->findOrFail($bookId);
+        $book = Book::query()->findOrFail($bookId);
 
-        // Gunakan kode kategori manual jika diisi, jika tidak ambil 1 kategori pertama buku
-        $catCodeInput = strtoupper(trim((string) ($validated['kode_kategori'] ?? '')));
-        if ($catCodeInput !== '') {
-            $categoryCode = $catCodeInput;
+        // Generate otomatis 3 huruf dari judul & 3 angka dari ISBN
+        $letters = $this->generateLettersFromTitle($book->judul);
+        $isbnDigits = $this->generateDigitsFromIsbn($book->isbn);
+
+        // Cek apakah buku ini sudah punya eksemplar sebelumnya untuk melanjutkan nomor urut
+        $lastCopy = BookCopy::query()
+            ->where('id_buku', $bookId)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lastCopy && preg_match('/^([A-Z]+)-([0-9]+)-(\d+)$/', $lastCopy->kode_barcode, $matches)) {
+            // Melanjutkan dari nomor urut terakhir
+            $startNumber = (int) $matches[3] + 1;
         } else {
-            $firstCategoryName = (string) ($book->categories->sortBy('id')->first()?->nama_kategori ?? '');
-            $lettersOnly = preg_replace('/[^A-Za-z]/', '', $firstCategoryName) ?? '';
-            $categoryCode = $lettersOnly !== ''
-                ? strtoupper(substr(str_pad($lettersOnly, 3, 'X'), 0, 3))
-                : 'GEN';
+            // Jika belum ada sama sekali, mulai dari 1 (0001)
+            $startNumber = 1;
         }
 
         $barcodes = [];
         for ($i = 0; $i < $quantity; $i++) {
             $seq = $startNumber + $i;
-            $barcodes[] = sprintf('%s-%s-%04d', $prefix, $categoryCode, $seq);
+            // Format: [3 Huruf]-[3 Angka ISBN]-[0001]
+            $barcodes[] = sprintf('%s-%s-%04d', $letters, $isbnDigits, $seq);
         }
 
+        // Validasi double-check pengaman jika barcode sudah terdaftar
         $existingBarcodes = BookCopy::query()
             ->whereIn('kode_barcode', $barcodes)
             ->pluck('kode_barcode')
@@ -161,8 +163,8 @@ class BookCopyController extends Controller
             return redirect()
                 ->route('copies.index')
                 ->withInput()
-                ->with('center_notification_title', 'Barcode Sudah Terdaftar')
-                ->with('center_notification', "Gagal generate {$quantity} eksemplar karena barcode berikut sudah ada di database: {$sample}. Ubah angka awal atau kode kategori.");
+                ->with('center_notification_title', 'Barcode Bentrok')
+                ->with('center_notification', "Gagal generate karena beberapa barcode sudah ada di database: {$sample}.");
         }
 
         $rows = [];
@@ -188,7 +190,7 @@ class BookCopyController extends Controller
 
         return redirect()
             ->route('copies.index')
-            ->with('success', "{$quantity} eksemplar buku \"{$book->judul}\" berhasil ditambahkan ({$firstCode} s.d. {$lastCode}).");
+            ->with('success', "{$quantity} eksemplar buku \"{$book->judul}\" berhasil ditambahkan otomatis ({$firstCode} s.d. {$lastCode}).");
     }
 
     public function update(Request $request, BookCopy $copy): RedirectResponse
@@ -370,5 +372,23 @@ class BookCopyController extends Controller
             'total_stok' => $totalStok,
             'stok_tersedia' => $stokTersedia,
         ]);
+    }
+
+    private function generateLettersFromTitle(string $title): string
+    {
+        $clean = preg_replace('/[^A-Za-z]/', '', $title) ?? '';
+        if (strlen($clean) >= 3) {
+            return strtoupper(substr($clean, 0, 3));
+        }
+        return str_pad(strtoupper($clean), 3, 'X');
+    }
+
+    private function generateDigitsFromIsbn(?string $isbn): string
+    {
+        $clean = preg_replace('/[^0-9]/', '', (string) $isbn) ?? '';
+        if (strlen($clean) >= 3) {
+            return substr($clean, 0, 3);
+        }
+        return str_pad($clean, 3, '0', STR_PAD_LEFT);
     }
 }

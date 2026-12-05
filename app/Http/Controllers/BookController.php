@@ -55,7 +55,7 @@ class BookController extends Controller
     {
         $validated = $request->validate([
             'judul' => ['required', 'string', 'max:255'],
-            'isbn' => ['required', 'string', 'max:20', Rule::unique('books', 'isbn')],
+            'isbn' => ['required', 'string', 'max:20', 'regex:/^[0-9-]+$/', Rule::unique('books', 'isbn')],
             'tahun_terbit' => ['required', 'integer', 'min:1901', 'max:' . date('Y')],
             'sinopsis' => ['nullable', 'string'],
             'cover_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -67,6 +67,8 @@ class BookController extends Controller
             'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
             'category_ids' => ['required', 'array', 'min:1'],
             'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
+        ], [
+            'isbn.regex' => 'Format ISBN hanya boleh berisi angka dan tanda hubung (-).',
         ]);
 
         $coverPath = $request->file('cover_image')->store('covers', 'public');
@@ -108,7 +110,7 @@ class BookController extends Controller
     {
         $validated = $request->validate([
             'judul' => ['required', 'string', 'max:255'],
-            'isbn' => ['required', 'string', 'max:20', Rule::unique('books', 'isbn')->ignore($book->id)],
+            'isbn' => ['required', 'string', 'max:20', 'regex:/^[0-9-]+$/', Rule::unique('books', 'isbn')->ignore($book->id)],
             'tahun_terbit' => ['required', 'integer', 'min:1901', 'max:' . date('Y')],
             'sinopsis' => ['nullable', 'string'],
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -120,6 +122,8 @@ class BookController extends Controller
             'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
             'category_ids' => ['required', 'array', 'min:1'],
             'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
+        ], [
+            'isbn.regex' => 'Format ISBN hanya boleh berisi angka dan tanda hubung (-).',
         ]);
 
         $coverPath = $book->cover_image;
