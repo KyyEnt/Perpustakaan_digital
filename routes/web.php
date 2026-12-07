@@ -66,6 +66,11 @@ Route::middleware('auth')->group(function () {
         Route::post('users/staff', [AdminUserController::class, 'storeStaff'])->name('users.staff.store');
         Route::get('users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
         Route::put('users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+
+        // Route Tambahan untuk Persetujuan Pendaftaran Member
+        Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('member.requests');
+        Route::post('member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('member.approve');
+        Route::delete('member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('member.reject');
     });
 
     Route::resource('authors', AuthorController::class)->except(['create', 'show', 'edit']);

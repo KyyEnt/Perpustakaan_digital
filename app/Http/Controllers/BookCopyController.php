@@ -44,14 +44,22 @@ class BookCopyController extends Controller
         $books = Book::query()->with('categories')->withCount('copies')->orderBy('judul')->get();
         $racks = Rack::query()->orderBy('kode_rak')->get();
 
-        // Hitung nomor urut berikutnya berdasarkan barcode otomatis yang sudah ada per kombinasi LLL-DDD
+        // Hitung nomor urut berikutnya berdasarkan barcode otomatis yang sudah ada
         $existingCodes = BookCopy::query()
             ->pluck('kode_barcode')
             ->all();
 
         $maxByCodeKey = [];
         foreach ($existingCodes as $code) {
-            if (preg_match('/^([A-Za-z]+)-([0-9]+)-(\d+)/', (string) $code, $matches)) {
+            // Mendukung format baru dengan menyertakan ID Buku (misal: LLL-DDD-B[id]-0001)
+            if (preg_match('/^([A-Za-z]+)-([0-9]+)-B(\d+)-(\d+)/', (string) $code, $matches)) {
+                $key = strtoupper($matches[1]) . '-' . $matches[2] . '-B' . $matches[3];
+                $num = (int) $matches[4];
+                if (! isset($maxByCodeKey[$key]) || $num > $maxByCodeKey[$key]) {
+                    $maxByCodeKey[$key] = $num;
+                }
+            } elseif (preg_match('/^([A-Za-z]+)-([0-9]+)-(\d+)/', (string) $code, $matches)) {
+                // Fallback untuk format lama
                 $key = strtoupper($matches[1]) . '-' . $matches[2];
                 $num = (int) $matches[3];
                 if (! isset($maxByCodeKey[$key]) || $num > $maxByCodeKey[$key]) {
@@ -136,19 +144,21 @@ class BookCopyController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        if ($lastCopy && preg_match('/^([A-Z]+)-([0-9]+)-(\d+)$/', $lastCopy->kode_barcode, $matches)) {
-            // Melanjutkan dari nomor urut terakhir
+        if ($lastCopy && preg_match('/^([A-Z]+)-([0-9]+)-B(\d+)-(\d+)$/', $lastCopy->kode_barcode, $matches)) {
+            $startNumber = (int) $matches[4] + 1;
+        } elseif ($lastCopy && preg_match('/^([A-Z]+)-([0-9]+)-(\d+)$/', $lastCopy->kode_barcode, $matches)) {
+            // Fallback untuk format barcode lama
             $startNumber = (int) $matches[3] + 1;
         } else {
-            // Jika belum ada sama sekali, mulai dari 1 (0001)
             $startNumber = 1;
         }
 
         $barcodes = [];
         for ($i = 0; $i < $quantity; $i++) {
             $seq = $startNumber + $i;
-            // Format: [3 Huruf]-[3 Angka ISBN]-[0001]
-            $barcodes[] = sprintf('%s-%s-%04d', $letters, $isbnDigits, $seq);
+            // Format BARU: [3 Huruf]-[3 Angka ISBN]-[B{ID Buku}]-[0001]
+            // Contoh: PEM-978-B5-0001
+            $barcodes[] = sprintf('%s-%s-B%d-%04d', $letters, $isbnDigits, $bookId, $seq);
         }
 
         // Validasi double-check pengaman jika barcode sudah terdaftar

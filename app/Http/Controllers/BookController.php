@@ -73,7 +73,9 @@ class BookController extends Controller
 
         $coverPath = $request->file('cover_image')->store('covers', 'public');
 
-        DB::transaction(function () use ($validated, $coverPath): void {
+        $bookId = null;
+
+        DB::transaction(function () use ($validated, $coverPath, &$bookId): void {
             $book = Book::query()->create([
                 'judul' => $validated['judul'],
                 'isbn' => $validated['isbn'],
@@ -90,9 +92,12 @@ class BookController extends Controller
 
             $book->authors()->sync($validated['author_ids']);
             $book->categories()->sync($validated['category_ids']);
+
+            // Ambil ID buku yang baru saja dibuat untuk keperluan redirect
+            $bookId = $book->id;
         });
 
-        return redirect()->route('copies.index', ['book_id' => Book::query()->where('isbn', $validated['isbn'])->value('id')])
+        return redirect()->route('copies.index', ['book_id' => $bookId])
             ->with('success', 'Identitas buku berhasil disimpan. Silakan tambahkan stok/eksemplar pada halaman ini.');
     }
 

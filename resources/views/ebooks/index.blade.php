@@ -90,11 +90,12 @@
                                         <a href="{{ route('ebooks.download', $ebook) }}" class="text-indigo-600 hover:text-indigo-900 font-medium">
                                             Unduh
                                         </a>
-                                        <form method="POST" action="{{ route('ebooks.destroy', $ebook) }}" class="inline"
-                                              onsubmit="return confirm('Hapus file e-book ini?')">
+                                        
+                                        <!-- Form Hapus dengan SweetAlert2 -->
+                                        <form id="delete-form-{{ $ebook->id }}" method="POST" action="{{ route('ebooks.destroy', $ebook) }}" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="text-rose-600 hover:text-rose-800 font-medium">
+                                            <button type="button" onclick="confirmDelete('{{ $ebook->id }}')" class="text-rose-600 hover:text-rose-800 font-medium">
                                                 Hapus
                                             </button>
                                         </form>
@@ -119,4 +120,24 @@
             </div>
         </div>
     </div>
+
+    <!-- Script JavaScript SweetAlert2 -->
+    <script>
+        function confirmDelete(id) {
+            Swal.fire({
+                title: 'Apakah Anda yakin?',
+                text: "File e-book yang dihapus tidak dapat dikembalikan!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48', // Warna merah (rose-600)
+                cancelButtonColor: '#6b7280',  // Warna abu-abu (gray-500)
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('delete-form-' + id).submit();
+                }
+            });
+        }
+    </script>
 </x-app-layout>

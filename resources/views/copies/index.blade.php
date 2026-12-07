@@ -32,7 +32,7 @@
         </div>
     </x-slot>
 
-    <!-- Notifikasi Jendela Mengambang di Tengah Layar (Sudah Diperbaiki Posisinya) -->
+    <!-- Notifikasi Jendela Mengambang di Tengah Layar -->
     @if (session('center_notification'))
         <div
             x-data="{ open: true }"
@@ -130,6 +130,10 @@
                 return '000';
             },
             get codeKey() {
+                // Diperbarui agar menyertakan ID Buku (misal: PEM-978-B1)
+                if (this.selectedBookId) {
+                    return `${this.activeLetters}-${this.activeIsbnDigits}-B${this.selectedBookId}`;
+                }
                 return `${this.activeLetters}-${this.activeIsbnDigits}`;
             },
             get suggestedStartNum() {
@@ -158,12 +162,14 @@
                 return String(num).padStart(4, '0');
             },
             get firstBarcode() {
-                return `${this.activeLetters}-${this.activeIsbnDigits}-${this.pad4(this.suggestedStartNum)}`;
+                const bookId = this.selectedBookId ? this.selectedBookId : '0';
+                return `${this.activeLetters}-${this.activeIsbnDigits}-B${bookId}-${this.pad4(this.suggestedStartNum)}`;
             },
             get lastBarcode() {
+                const bookId = this.selectedBookId ? this.selectedBookId : '0';
                 const s = Math.max(1, parseInt(this.suggestedStartNum || 1, 10));
                 const q = Math.max(1, parseInt(this.qty || 1, 10));
-                return `${this.activeLetters}-${this.activeIsbnDigits}-${this.pad4(s + q - 1)}`;
+                return `${this.activeLetters}-${this.activeIsbnDigits}-B${bookId}-${this.pad4(s + q - 1)}`;
             }
         }"
         @open-bulk-add-modal.window="showModal()"
@@ -190,7 +196,7 @@
                             Tambah Stok & Generate Kode Otomatis
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Sistem merangkai kode dari Judul Buku & ISBN secara otomatis.
+                            Sistem merangkai kode dari Judul Buku, ISBN & ID Buku secara otomatis.
                         </p>
                     </div>
                 </div>

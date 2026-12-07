@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\MemberRegistration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,9 +55,11 @@ class AdminUserController extends Controller
             ->paginate(10, ['*'], 'member_page')
             ->withQueryString();
 
-        return view('admin.users.index', compact('tab', 'search', 'staffUsers', 'memberUsers'));
-    }
+        // Ambil jumlah total pendaftaran yang sedang menunggu persetujuan
+        $pendingCount = MemberRegistration::count();
 
+        return view('admin.users.index', compact('tab', 'search', 'staffUsers', 'memberUsers', 'pendingCount'));
+    }
     public function createStaff(): View
     {
         $petugasRoleId = (int) (Role::query()->where('role', 'petugas')->value('id') ?? 2);
@@ -208,5 +211,48 @@ class AdminUserController extends Controller
         } while (Member::withTrashed()->where('no_kartu_member', $code)->exists());
 
         return $code;
+    }
+
+    public function pendingMembers()
+    {
+        $registrations = MemberRegistration::latest()->get();
+        return view('admin.users.pending', compact('registrations'));
+    }
+
+    public function approveMember($id)
+    {
+        $reg = MemberRegistration::findOrFail($id);
+
+        $user = User::create([
+            'nama' => $reg->nama,
+            'email' => $reg->email,
+            'password' => $reg->password, // Sudah ter-hash dari proses register
+            'role_id' => 3, // 3 = anggota
+            'status' => 'active',
+        ]);
+
+        $noKartu = 'MBR' . str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
+
+        Member::create([
+            'user_id' => $user->id,
+            'no_kartu_member' => $noKartu,
+            'limit_pinjam_buku' => 3,
+            'jenis_kelamin' => $reg->jenis_kelamin,
+            'alamat' => $reg->alamat,
+            'no_telp' => $reg->no_telp,
+            'deleted_at' => null,
+        ]);
+
+        $reg->delete();
+
+        return redirect()->back()->with('success', 'Pendaftaran berhasil disetujui dan akun member telah dibuat.');
+    }
+
+    public function rejectMember($id)
+    {
+        $reg = MemberRegistration::findOrFail($id);
+        $reg->delete();
+
+        return redirect()->back()->with('success', 'Pendaftaran ditolak dan data dihapus.');
     }
 }

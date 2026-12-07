@@ -1,39 +1,63 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Manajemen Pengguna
-            </h2>
+    <!-- Menggunakan justify-between agar judul di kiri dan grup tombol di kanan terpisah mentok -->
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between w-full">
+        <!-- Judul di Kiri -->
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            Manajemen Pengguna
+        </h2>
 
-            <div class="flex flex-wrap items-center justify-end gap-3">
-                <a
-                    href="{{ route('admin.users.index', ['tab' => 'staff', 'search' => $search]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold uppercase tracking-wider shadow-sm active:scale-[0.99] transition {{ $tab === 'staff' ? 'bg-indigo-600 text-white shadow-indigo-600/20 hover:bg-indigo-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                    </svg>
-                    <span>Admin & Petugas</span>
-                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
-                        {{ $staffUsers->total() }}
-                    </span>
-                </a>
+        <!-- Container Kanan: Membungkus seluruh tombol agar tersusun rapi & mentok kanan -->
+        <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <!-- Tombol Tab Admin & Petugas -->
+            <a
+                href="{{ route('admin.users.index', ['tab' => 'staff', 'search' => $search]) }}"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold uppercase tracking-wider shadow-sm active:scale-[0.99] transition {{ $tab === 'staff' ? 'bg-indigo-600 text-white shadow-indigo-600/20 hover:bg-indigo-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
+            >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                </svg>
+                <span>Admin & Petugas</span>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
+                    {{ $staffUsers->total() }}
+                </span>
+            </a>
 
-                <a
-                    href="{{ route('admin.users.index', ['tab' => 'member', 'search' => $search]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold uppercase tracking-wider shadow-sm active:scale-[0.99] transition {{ $tab === 'member' ? 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
-                    </svg>
-                    <span>Member</span>
-                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'member' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
-                        {{ $memberUsers->total() }}
+            <!-- Tombol Tab Member -->
+            <a
+                href="{{ route('admin.users.index', ['tab' => 'member', 'search' => $search]) }}"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold uppercase tracking-wider shadow-sm active:scale-[0.99] transition {{ $tab === 'member' ? 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
+            >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+                </svg>
+                <span>Member</span>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'member' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
+                    {{ $memberUsers->total() }}
+                </span>
+            </a>
+
+            <!-- Pemisah Jarak Antara Tab Biasa dengan Tombol Persetujuan (sm:ml-4 atau ml-auto) -->
+            <div class="hidden sm:block sm:w-px sm:h-6 sm:bg-slate-300/60 sm:mx-1"></div>
+
+            <!-- Tombol Persetujuan Member (Paling Kanan Mentok) -->
+            <a
+                href="{{ route('admin.member.requests') }}"
+                class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-sm shadow-amber-500/20 hover:bg-amber-600 active:scale-[0.99] transition"
+            >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Persetujuan Member</span>
+                @if(isset($pendingCount) && $pendingCount > 0)
+                    <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {{ $pendingCount }}
                     </span>
-                </a>
-            </div>
+                @endif
+            </a>
         </div>
-    </x-slot>
+    </div>
+</x-slot>
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
@@ -44,6 +68,7 @@
             @endif
 
             <div class="bg-white shadow-sm sm:rounded-xl border border-slate-200/80 p-6 space-y-4">
+                <!-- Bagian atas tabel: Form Pencarian di Kiri, Tombol Tambah Petugas di Kanan -->
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <form method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col sm:flex-row gap-2">
                         <input type="hidden" name="tab" value="{{ $tab }}">
