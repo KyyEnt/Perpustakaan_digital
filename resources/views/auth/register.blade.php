@@ -165,8 +165,6 @@
     </div>
 
     <script>
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
-
         document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('library-register-form');
             const submitBtn = document.getElementById('register-submit-btn');
@@ -203,36 +201,12 @@
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                            'Accept': 'application/json, text/plain, */*',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
+                            'Accept': 'application/json, text/plain, |*',
                         },
                         body: formData,
                         credentials: 'same-origin',
                     });
-
-                    if (response.ok || response.redirected) {
-                        btnText.textContent = '{{ __('Membuka buku...') }}';
-                        if (caption) {
-                            caption.textContent = '{{ __('Akun siap, masuk ke ruang baca perpustakaan...') }}';
-                        }
-
-                        if (book3d) {
-                            book3d.classList.add('is-entering');
-                        }
-                        if (bodyEl) {
-                            bodyEl.classList.add('portal-active');
-                        }
-
-                        const redirectUrl = response.url && !response.url.endsWith('/register')
-                            ? response.url
-                            : "{{ route('dashboard') }}";
-
-                        setTimeout(() => {
-                            window.location.href = redirectUrl;
-                        }, 1200);
-
-                        return;
-                    }
 
                     if (response.status === 422) {
                         const data = await response.json();
@@ -257,17 +231,25 @@
                             generalError.textContent = data.message;
                             generalError.classList.remove('hidden');
                         }
-                    } else {
-                        generalError.textContent = '{{ __('Terjadi kendala saat mendaftar. Silakan coba lagi.') }}';
-                        generalError.classList.remove('hidden');
+                        submitBtn.disabled = false;
+                        btnText.textContent = '{{ __('Register') }}';
+                        return;
                     }
-                } catch (err) {
-                    form.submit();
-                    return;
-                }
 
-                submitBtn.disabled = false;
-                btnText.textContent = '{{ __('Register') }}';
+                    // Jika sukses (misal diarahkan ke halaman login atau kembali)
+                    btnText.textContent = '{{ __('Pendaftaran Berhasil!') }}';
+                    if (caption) {
+                        caption.textContent = '{{ __('Menunggu persetujuan admin/petugas...') }}';
+                    }
+
+                    setTimeout(() => {
+                        window.location.href = response.url || "{{ route('login') }}";
+                    }, 1000);
+
+                } catch (err) {
+                    // Fallback submit standar jika fetch gagal
+                    form.submit();
+                }
             });
         });
     </script>

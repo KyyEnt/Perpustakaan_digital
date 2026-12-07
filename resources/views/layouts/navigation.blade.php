@@ -6,6 +6,9 @@
         ->take(2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
         ->implode('');
+        
+    $userRole = $authUser?->role?->role ?? ''; // Ambil nama role ('admin', 'petugas', 'anggota')
+
     $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
     $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
 @endphp
@@ -32,122 +35,151 @@
 
                 <!-- Desktop Navigation Links -->
                 <div class="hidden sm:flex items-center gap-1.5">
-                    <a
-                        href="{{ route('dashboard') }}"
-                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                    >
-                        {{ __('Dashboard') }}
-                    </a>
+                    
+                    {{-- 1. MENU UNTUK ADMIN & PETUGAS --}}
+                    @if(in_array($userRole, ['admin', 'petugas']))
+                        <a
+                            href="{{ route('dashboard') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Dashboard') }}
+                        </a>
 
-                    <a
-                        href="{{ route('books.index') }}"
-                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                    >
-                        {{ __('Katalog') }}
-                    </a>
+                        <a
+                            href="{{ route('books.index') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Katalog') }}
+                        </a>
 
-                    <a
-                        href="{{ route('copies.index') }}"
-                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                    >
-                        {{ __('Eksemplar') }}
-                    </a>
+                        <a
+                            href="{{ route('copies.index') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Eksemplar') }}
+                        </a>
 
-                    <a
-                        href="{{ route('ebooks.index') }}"
-                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                    >
-                        {{ __('E-Book') }}
-                    </a>
+                        <a
+                            href="{{ route('ebooks.index') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('E-Book') }}
+                        </a>
 
-                    <!-- Dropdown Sirkulasi (Peminjaman, Pengembalian, Denda) -->
-                    <x-dropdown align="left" width="48">
-                        <x-slot name="trigger">
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm transition-colors cursor-pointer focus:outline-none {{ $isCirculationActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                            >
-                                <span>{{ __('Sirkulasi') }}</span>
-                                <svg class="w-4 h-4 {{ $isCirculationActive ? 'text-blue-600' : 'text-slate-400' }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </button>
-                        </x-slot>
-
-                        <x-slot name="content">
-                            <div class="py-1">
-                                <x-dropdown-link
-                                    :href="route('loans.index')"
-                                    class="{{ request()->routeIs('loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                        <!-- Dropdown Sirkulasi -->
+                        <x-dropdown align="left" width="48">
+                            <x-slot name="trigger">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm transition-colors cursor-pointer focus:outline-none {{ $isCirculationActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
                                 >
-                                    {{ __('Peminjaman') }}
-                                </x-dropdown-link>
-                                <x-dropdown-link
-                                    :href="route('returns.index')"
-                                    class="{{ request()->routeIs('returns.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
-                                >
-                                    {{ __('Pengembalian') }}
-                                </x-dropdown-link>
-                                <x-dropdown-link
-                                    :href="route('fines.index')"
-                                    class="{{ request()->routeIs('fines.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
-                                >
-                                    {{ __('Denda') }}
-                                </x-dropdown-link>
-                            </div>
-                        </x-slot>
-                    </x-dropdown>
+                                    <span>{{ __('Sirkulasi') }}</span>
+                                    <svg class="w-4 h-4 {{ $isCirculationActive ? 'text-blue-600' : 'text-slate-400' }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                            </x-slot>
 
-                    <!-- Dropdown Master -->
-                    <x-dropdown align="left" width="48">
-                        <x-slot name="trigger">
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm transition-colors cursor-pointer focus:outline-none {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                            >
-                                <span>{{ __('Master') }}</span>
-                                <svg class="w-4 h-4 {{ $isMasterActive ? 'text-blue-600' : 'text-slate-400' }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </button>
-                        </x-slot>
+                            <x-slot name="content">
+                                <div class="py-1">
+                                    <x-dropdown-link
+                                        :href="route('loans.index')"
+                                        class="{{ request()->routeIs('loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Peminjaman') }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link
+                                        :href="route('returns.index')"
+                                        class="{{ request()->routeIs('returns.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Pengembalian') }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link
+                                        :href="route('fines.index')"
+                                        class="{{ request()->routeIs('fines.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Denda') }}
+                                    </x-dropdown-link>
+                                </div>
+                            </x-slot>
+                        </x-dropdown>
 
-                        <x-slot name="content">
-                            <div class="py-1">
-                                <x-dropdown-link
-                                    :href="route('authors.index')"
-                                    class="{{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                        <!-- Dropdown Master -->
+                        <x-dropdown align="left" width="48">
+                            <x-slot name="trigger">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm transition-colors cursor-pointer focus:outline-none {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
                                 >
-                                    {{ __('Penulis') }}
-                                </x-dropdown-link>
-                                <x-dropdown-link
-                                    :href="route('publishers.index')"
-                                    class="{{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
-                                >
-                                    {{ __('Penerbit') }}
-                                </x-dropdown-link>
-                                <x-dropdown-link
-                                    :href="route('categories.index')"
-                                    class="{{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
-                                >
-                                    {{ __('Kategori') }}
-                                </x-dropdown-link>
-                                <x-dropdown-link
-                                    :href="route('racks.index')"
-                                    class="{{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
-                                >
-                                    {{ __('Rak') }}
-                                </x-dropdown-link>
-                            </div>
-                        </x-slot>
-                    </x-dropdown>
+                                    <span>{{ __('Master') }}</span>
+                                    <svg class="w-4 h-4 {{ $isMasterActive ? 'text-blue-600' : 'text-slate-400' }}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                            </x-slot>
 
-                    <a
-                        href="{{ route('admin.users.index') }}"
-                        class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
-                    >
-                        {{ __('Pengguna') }}
-                    </a>
+                            <x-slot name="content">
+                                <div class="py-1">
+                                    <x-dropdown-link
+                                        :href="route('authors.index')"
+                                        class="{{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Penulis') }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link
+                                        :href="route('publishers.index')"
+                                        class="{{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Penerbit') }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link
+                                        :href="route('categories.index')"
+                                        class="{{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Kategori') }}
+                                    </x-dropdown-link>
+                                    <x-dropdown-link
+                                        :href="route('racks.index')"
+                                        class="{{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-600' }}"
+                                    >
+                                        {{ __('Rak') }}
+                                    </x-dropdown-link>
+                                </div>
+                            </x-slot>
+                        </x-dropdown>
+
+                        <a
+                            href="{{ route('admin.users.index') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Pengguna') }}
+                        </a>
+                    @endif
+
+                    {{-- 2. MENU KHUSUS MEMBER / ANGGOTA --}}
+                    @if($userRole === 'anggota')
+                        <a
+                            href="{{ route('member.dashboard') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('member.dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Dashboard') }}
+                        </a>
+
+                        <a
+                            href="{{ route('member.books.index') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('member.books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Katalog Buku') }}
+                        </a>
+
+                        <a
+                            href="{{ route('member.loans.history') }}"
+                            class="inline-flex items-center px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('member.loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80' }}"
+                        >
+                            {{ __('Riwayat Pinjam') }}
+                        </a>
+                    @endif
+
                 </div>
             </div>
 
@@ -211,119 +243,148 @@
         </div>
     </div>
 
-    <!-- Responsive Navigation Menu -->
+    <!-- Responsive Navigation Menu (Mobile) -->
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden border-t border-slate-200/80 bg-white">
         <div x-data="{ circulationOpen: {{ $isCirculationActive ? 'true' : 'false' }}, masterOpen: {{ $isMasterActive ? 'true' : 'false' }} }" class="pt-2 pb-3 px-3 space-y-1">
-            <a
-                href="{{ route('dashboard') }}"
-                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-            >
-                {{ __('Dashboard') }}
-            </a>
-
-            <a
-                href="{{ route('books.index') }}"
-                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-            >
-                {{ __('Katalog') }}
-            </a>
-
-            <a
-                href="{{ route('copies.index') }}"
-                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-            >
-                {{ __('Eksemplar') }}
-            </a>
-
-            <a
-                href="{{ route('ebooks.index') }}"
-                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-            >
-                {{ __('E-Book') }}
-            </a>
-
-            <!-- Accordion Sirkulasi di Mobile -->
-            <div>
-                <button
-                    type="button"
-                    @click="circulationOpen = ! circulationOpen"
-                    class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm transition-colors {{ $isCirculationActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+            
+            {{-- MENU MOBILE UNTUK ADMIN & PETUGAS --}}
+            @if(in_array($userRole, ['admin', 'petugas']))
+                <a
+                    href="{{ route('dashboard') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
                 >
-                    <span>{{ __('Sirkulasi') }}</span>
-                    <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': circulationOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                    </svg>
-                </button>
+                    {{ __('Dashboard') }}
+                </a>
 
-                <div x-show="circulationOpen" x-cloak class="mt-1 pl-4 space-y-1">
-                    <a
-                        href="{{ route('loans.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Peminjaman') }}
-                    </a>
-                    <a
-                        href="{{ route('returns.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('returns.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Pengembalian') }}
-                    </a>
-                    <a
-                        href="{{ route('fines.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('fines.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Denda') }}
-                    </a>
-                </div>
-            </div>
-
-            <!-- Accordion Master di Mobile -->
-            <div>
-                <button
-                    type="button"
-                    @click="masterOpen = ! masterOpen"
-                    class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm transition-colors {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                <a
+                    href="{{ route('books.index') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
                 >
-                    <span>{{ __('Master') }}</span>
-                    <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': masterOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                    </svg>
-                </button>
+                    {{ __('Katalog') }}
+                </a>
 
-                <div x-show="masterOpen" x-cloak class="mt-1 pl-4 space-y-1">
-                    <a
-                        href="{{ route('authors.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                <a
+                    href="{{ route('copies.index') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('copies.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('Eksemplar') }}
+                </a>
+
+                <a
+                    href="{{ route('ebooks.index') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('ebooks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('E-Book') }}
+                </a>
+
+                <!-- Accordion Sirkulasi Mobile -->
+                <div>
+                    <button
+                        type="button"
+                        @click="circulationOpen = ! circulationOpen"
+                        class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm transition-colors {{ $isCirculationActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
                     >
-                        {{ __('Penulis') }}
-                    </a>
-                    <a
-                        href="{{ route('publishers.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Penerbit') }}
-                    </a>
-                    <a
-                        href="{{ route('categories.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Kategori') }}
-                    </a>
-                    <a
-                        href="{{ route('racks.index') }}"
-                        class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-                    >
-                        {{ __('Rak') }}
-                    </a>
+                        <span>{{ __('Sirkulasi') }}</span>
+                        <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': circulationOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+
+                    <div x-show="circulationOpen" x-cloak class="mt-1 pl-4 space-y-1">
+                        <a
+                            href="{{ route('loans.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Peminjaman') }}
+                        </a>
+                        <a
+                            href="{{ route('returns.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('returns.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Pengembalian') }}
+                        </a>
+                        <a
+                            href="{{ route('fines.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('fines.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Denda') }}
+                        </a>
+                    </div>
                 </div>
-            </div>
 
-            <a
-                href="{{ route('admin.users.index') }}"
-                class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
-            >
-                {{ __('Pengguna') }}
-            </a>
+                <!-- Accordion Master Mobile -->
+                <div>
+                    <button
+                        type="button"
+                        @click="masterOpen = ! masterOpen"
+                        class="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-sm transition-colors {{ $isMasterActive ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                    >
+                        <span>{{ __('Master') }}</span>
+                        <svg class="w-4 h-4 transition-transform" :class="{ 'rotate-180': masterOpen }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+
+                    <div x-show="masterOpen" x-cloak class="mt-1 pl-4 space-y-1">
+                        <a
+                            href="{{ route('authors.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('authors.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Penulis') }}
+                        </a>
+                        <a
+                            href="{{ route('publishers.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('publishers.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Penerbit') }}
+                        </a>
+                        <a
+                            href="{{ route('categories.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('categories.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Kategori') }}
+                        </a>
+                        <a
+                            href="{{ route('racks.index') }}"
+                            class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('racks.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                        >
+                            {{ __('Rak') }}
+                        </a>
+                    </div>
+                </div>
+
+                <a
+                    href="{{ route('admin.users.index') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('Pengguna') }}
+                </a>
+            @endif
+
+            {{-- MENU MOBILE KHUSUS MEMBER / ANGGOTA --}}
+            @if($userRole === 'anggota')
+                <a
+                    href="{{ route('member.dashboard') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('member.dashboard') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('Dashboard') }}
+                </a>
+
+                <a
+                    href="{{ route('member.books.index') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('member.books.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('Katalog Buku') }}
+                </a>
+
+                <a
+                    href="{{ route('member.loans.history') }}"
+                    class="block px-3.5 py-2 rounded-lg text-sm transition-colors {{ request()->routeIs('member.loans.*') ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}"
+                >
+                    {{ __('Riwayat Pinjam') }}
+                </a>
+            @endif
+
         </div>
 
         <div class="pt-3 pb-3 border-t border-slate-200/70 px-4">

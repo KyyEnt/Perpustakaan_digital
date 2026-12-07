@@ -408,4 +408,25 @@ class LoanController extends Controller
             'stok_tersedia' => $stokTersedia,
         ]);
     }
+
+    public function memberHistory(): View
+    {
+        $user = Auth::user();
+        
+        // Cari data member yang berelasi dengan user yang sedang login
+        $member = Member::query()->where('user_id', $user->id)->first();
+
+        if (! $member) {
+            $loans = collect();
+        } else {
+            // Ambil riwayat peminjaman milik member tersebut beserta detail bukunya
+            $loans = Loan::query()
+                ->with(['officer', 'details.copy.book', 'details.returnDetail.fines'])
+                ->where('id_member', $member->id)
+                ->latest('id')
+                ->paginate(10);
+        }
+
+        return view('member.loans.history', compact('loans'));
+    }
 }
