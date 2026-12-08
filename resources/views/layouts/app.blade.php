@@ -1,12 +1,44 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
 
+@php
+    $appName = config('app.name', 'Perpustakaan Digital');
+
+    $routeTitle = match (true) {
+        request()->routeIs('admin.dashboard', 'petugas.dashboard', 'member.dashboard', 'dashboard') => 'Dashboard',
+        request()->routeIs('books.*', 'member.books.*') => 'Katalog Buku',
+        request()->routeIs('copies.*') => 'Eksemplar',
+        request()->routeIs('ebooks.*') => 'E-Book',
+        request()->routeIs('loans.*') => 'Peminjaman',
+        request()->routeIs('returns.*') => 'Pengembalian',
+        request()->routeIs('fines.*') => 'Denda',
+        request()->routeIs('member.loans.*') => 'Riwayat Pinjam',
+        request()->routeIs('authors.*') => 'Penulis',
+        request()->routeIs('publishers.*') => 'Penerbit',
+        request()->routeIs('categories.*') => 'Kategori Buku',
+        request()->routeIs('racks.*') => 'Rak Buku',
+        request()->routeIs('admin.users.*') => 'Pengguna',
+        request()->routeIs('profile.*') => 'Pengaturan Akun',
+        default => null,
+    };
+
+    $sectionTitle = trim((string) $__env->yieldContent('title'));
+    $customTitle = isset($pageTitle) && trim((string) $pageTitle) !== ''
+        ? trim((string) $pageTitle)
+        : ($sectionTitle !== '' ? $sectionTitle : $routeTitle);
+
+    $documentTitle = $customTitle ? "{$customTitle} - {$appName}" : $appName;
+@endphp
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Perpustakaan Digital') }}</title>
+    <title>{{ $documentTitle }}</title>
+
+    <!-- Website Icon / Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.2' d='M8 9.5a2.5 2.5 0 0 1 2.5-2.5H16v18h-5.5A2.5 2.5 0 0 0 8 27.5v-18Zm16 0A2.5 2.5 0 0 0 21.5 7H16v18h5.5a2.5 2.5 0 0 1 2.5 2.5v-18Z'/%3E%3C/svg%3E">
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
