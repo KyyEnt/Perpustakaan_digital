@@ -5,16 +5,382 @@
         </h2>
     </x-slot>
 
+    <!-- Tombol Aksi di Kanan Topbar -->
+    <x-slot name="headerActions">
+        <button
+            type="button"
+            onclick="window.dispatchEvent(new CustomEvent('open-upload-ebook-modal'))"
+            class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+        >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Unggah E-Book</span>
+        </button>
+    </x-slot>
+
+    @php
+        $openUploadOnLoad = $errors->any();
+        $booksPayload = $books->map(fn ($b) => [
+            'id' => (string) $b->id,
+            'judul' => $b->judul,
+            'barcode' => (string) ($b->barcode ?? $b->kode_barcode ?? $b->isbn ?? ''),
+        ])->values();
+    @endphp
+
+    <!-- Pop-up Modal: Unggah E-Book -->
+    <div
+        x-data="{
+            open: {{ $openUploadOnLoad ? 'true' : 'false' }},
+            books: @js($booksPayload),
+            bookSearch: '',
+            selectedBookId: '{{ old('id_buku', '') }}',
+            formatFile: '{{ old('format_file', '') }}',
+            detectedExt: '{{ old('format_file', '') }}',
+            fileName: '',
+            allowedFormats: ['pdf', 'epub', 'mobi'],
+
+            get filteredBooks() {
+                const q = this.bookSearch.trim().toLowerCase();
+                if (!q) return this.books.slice(0, 8);
+                return this.books.filter(b =>
+                    b.judul.toLowerCase().includes(q) ||
+                    (b.barcode && b.barcode.toLowerCase().includes(q))
+                );
+            },
+
+            get selectedBook() {
+                return this.books.find(b => String(b.id) === String(this.selectedBookId)) || null;
+            },
+
+            get selectedBookTitle() {
+                return this.selectedBook ? this.selectedBook.judul : '';
+            },
+
+            get selectedBookBarcode() {
+                return this.selectedBook ? this.selectedBook.barcode : '';
+            },
+
+            get isFormatLocked() {
+                return Boolean(this.detectedExt) && this.allowedFormats.includes(this.detectedExt);
+            },
+
+            get matchStatus() {
+                if (!this.fileName) {
+                    return {
+                        state: 'empty',
+                        label: 'Menunggu file dipilih',
+                        desc: 'Pilih file e-book (.pdf, .epub, .mobi) untuk mendeteksi format otomatis.'
+                    };
+                }
+
+                if (!this.detectedExt || !this.allowedFormats.includes(this.detectedExt)) {
+                    return {
+                        state: 'invalid',
+                        label: 'Format tidak cocok',
+                        desc: `Ekstensi '.${this.detectedExt || 'tidak diketahui'}' tidak didukung. Gunakan PDF, EPUB, atau MOBI.`
+                    };
+                }
+
+                if (this.formatFile && this.formatFile !== this.detectedExt) {
+                    return {
+                        state: 'mismatch',
+                        label: 'Format tidak cocok',
+                        desc: `File terdeteksi ${this.detectedExt.toUpperCase()}, tetapi format yang dipilih ${this.formatFile.toUpperCase()}.`
+                    };
+                }
+
+                return {
+                    state: 'valid',
+                    label: 'Bisa diunggah',
+                    desc: `Format ${this.detectedExt.toUpperCase()} terdeteksi otomatis dan terkunci.`
+                };
+            },
+
+            get canSubmit() {
+                return Boolean(this.selectedBookId) && this.matchStatus.state === 'valid';
+            },
+
+            selectBook(book) {
+                this.selectedBookId = String(book.id);
+                this.bookSearch = book.barcode ? `${book.judul} (${book.barcode})` : book.judul;
+            },
+
+            clearSelectedBook() {
+                this.selectedBookId = '';
+                this.bookSearch = '';
+            },
+
+            handleFileChange(event) {
+                const file = event.target.files?.[0];
+                if (!file) {
+                    this.fileName = '';
+                    this.detectedExt = '';
+                    this.formatFile = '';
+                    return;
+                }
+
+                this.fileName = file.name;
+                const parts = file.name.split('.');
+                const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+                this.detectedExt = ext;
+
+                if (this.allowedFormats.includes(ext)) {
+                    this.formatFile = ext;
+                } else {
+                    this.formatFile = '';
+                }
+            },
+
+            showModal() {
+                this.open = true;
+                document.documentElement.style.overflow = 'hidden';
+                document.body.style.overflow = 'hidden';
+            },
+
+            closeModal() {
+                this.open = false;
+                document.documentElement.style.overflow = '';
+                document.body.style.overflow = '';
+            },
+
+            init() {
+                if (this.selectedBookId && !this.bookSearch && this.selectedBook) {
+                    this.bookSearch = this.selectedBookBarcode
+                        ? `${this.selectedBookTitle} (${this.selectedBookBarcode})`
+                        : this.selectedBookTitle;
+                }
+                if (this.open) {
+                    document.documentElement.style.overflow = 'hidden';
+                    document.body.style.overflow = 'hidden';
+                }
+            }
+        }"
+        @open-upload-ebook-modal.window="showModal()"
+        x-show="open"
+        x-cloak
+        style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.72);"
+        class="flex items-start sm:items-center justify-center p-4 sm:py-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-upload-ebook-title"
+    >
+        <div class="w-full max-w-xl my-auto rounded-2xl bg-white shadow-2xl border border-slate-200/90 overflow-hidden">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+                <div class="flex items-start gap-3">
+                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/70">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="modal-upload-ebook-title" class="text-base font-bold text-slate-900">
+                            Unggah Berkas E-Book Baru
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            1. Cari &amp; pilih buku &rarr; 2. Pilih file e-book &rarr; 3. Format terisi otomatis.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    @click="closeModal()"
+                    aria-label="Tutup pop-up"
+                    class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
+                >
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('ebooks.store') }}" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-4">
+                @csrf
+
+                <!-- 1. Cari & Pilih Nama Buku -->
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <x-input-label for="book_search_input" value="1. Cari & Pilih Buku" class="text-xs" />
+                        <button
+                            type="button"
+                            x-show="selectedBookId"
+                            x-cloak
+                            @click="clearSelectedBook()"
+                            class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                            Ganti buku
+                        </button>
+                    </div>
+
+                    <input type="hidden" name="id_buku" :value="selectedBookId" required />
+
+                    <input
+                        id="book_search_input"
+                        type="text"
+                        x-model="bookSearch"
+                        @input="selectedBookId = ''"
+                        placeholder="Ketik judul atau barcode buku untuk langsung melihat hasil..."
+                        autocomplete="off"
+                        class="mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-xs sm:text-sm"
+                    />
+
+                    <div
+                        x-show="selectedBookId"
+                        x-cloak
+                        class="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs text-indigo-900"
+                    >
+                        <span class="truncate">
+                            Buku terpilih: <strong x-text="selectedBookTitle"></strong>
+                            <span
+                                x-show="selectedBookBarcode"
+                                class="ml-1 font-mono text-[11px] text-indigo-700"
+                                x-text="`[${selectedBookBarcode}]`"
+                            ></span>
+                        </span>
+                        <span class="font-semibold text-indigo-700 shrink-0">✓</span>
+                    </div>
+
+                    <div class="mt-2 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 divide-y divide-slate-200/70">
+                        <template x-for="book in filteredBooks" :key="book.id">
+                            <button
+                                type="button"
+                                @click="selectBook(book)"
+                                :class="String(selectedBookId) === String(book.id)
+                                    ? 'bg-indigo-600 text-white font-semibold'
+                                    : 'bg-white text-slate-700 hover:bg-indigo-50/70'"
+                                class="w-full px-3 py-2 text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition cursor-pointer"
+                            >
+                                <span x-text="book.judul" class="truncate"></span>
+                                <span class="flex items-center gap-2 shrink-0">
+                                    <span
+                                        :class="String(selectedBookId) === String(book.id)
+                                            ? 'bg-indigo-500/80 text-indigo-50 border-indigo-400/60'
+                                            : 'bg-slate-100 text-slate-600 border-slate-200'"
+                                        class="font-mono text-[11px] px-2 py-0.5 rounded-md border"
+                                        x-text="book.barcode ? `Barcode: ${book.barcode}` : 'Tanpa barcode'"
+                                    ></span>
+                                    <span
+                                        x-show="String(selectedBookId) === String(book.id)"
+                                        class="text-[11px]"
+                                    >
+                                        Dipilih
+                                    </span>
+                                </span>
+                            </button>
+                        </template>
+
+                        <div
+                            x-show="filteredBooks.length === 0"
+                            x-cloak
+                            class="px-3 py-3 text-center text-xs text-slate-500"
+                        >
+                            Tidak ada buku yang cocok dengan pencarian.
+                        </div>
+                    </div>
+
+                    <p class="mt-1 text-[11px] text-slate-400" x-show="!bookSearch.trim()">
+                        Menampilkan daftar awal buku. Ketik judul atau barcode untuk menyaring otomatis.
+                    </p>
+                    <x-input-error :messages="$errors->get('id_buku')" class="mt-1" />
+                </div>
+
+                <!-- 2. Upload File E-Book -->
+                <div>
+                    <x-input-label for="file_ebook" value="2. Pilih File E-Book" class="text-xs" />
+                    <div class="mt-1 rounded-xl border border-slate-300 bg-slate-50/60 p-2.5 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
+                        <input
+                            id="file_ebook"
+                            type="file"
+                            name="file_ebook"
+                            accept=".pdf,.epub,.mobi"
+                            @change="handleFileChange($event)"
+                            required
+                            class="w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border file:border-indigo-200 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                        />
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500" x-show="fileName" x-cloak>
+                        File terpilih: <span class="font-mono font-medium text-slate-700" x-text="fileName"></span>
+                    </p>
+                    <x-input-error :messages="$errors->get('file_ebook')" class="mt-1" />
+                </div>
+
+                <!-- 3. Format File Otomatis + Terkunci -->
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <x-input-label for="format_file" value="3. Format File (Otomatis)" class="text-xs" />
+                        <span
+                            x-show="matchStatus.state !== 'empty'"
+                            x-cloak
+                            :class="{
+                                'bg-emerald-100 text-emerald-800 border-emerald-200': matchStatus.state === 'valid',
+                                'bg-rose-100 text-rose-800 border-rose-200': matchStatus.state === 'invalid' || matchStatus.state === 'mismatch'
+                            }"
+                            class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                            x-text="matchStatus.label"
+                        ></span>
+                    </div>
+
+                    <input type="hidden" name="format_file" :value="formatFile" required />
+
+                    <select
+                        id="format_file"
+                        :value="formatFile"
+                        disabled
+                        class="mt-1 w-full border-gray-300 bg-slate-100 text-slate-700 rounded-xl shadow-sm text-sm cursor-not-allowed"
+                    >
+                        <option value="">-- Terisi otomatis setelah pilih file --</option>
+                        @foreach (['pdf', 'epub', 'mobi'] as $fmt)
+                            <option value="{{ $fmt }}">
+                                {{ strtoupper($fmt) }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <p
+                        class="mt-1.5 text-xs"
+                        :class="{
+                            'text-slate-500': matchStatus.state === 'empty',
+                            'text-emerald-700 font-medium': matchStatus.state === 'valid',
+                            'text-rose-700 font-medium': matchStatus.state === 'invalid' || matchStatus.state === 'mismatch'
+                        }"
+                        x-text="matchStatus.desc"
+                    ></p>
+                    <x-input-error :messages="$errors->get('format_file')" class="mt-1" />
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button"
+                            @click="closeModal()"
+                            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        :disabled="!canSubmit"
+                        class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-xs hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    >
+                        Unggah E-Book
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Konten Utama Halaman -->
     <div class="py-8">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if (session('success'))
-                <div class="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
-                    {{ session('success') }}
+                <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
+                    <span>{{ session('success') }}</span>
                 </div>
             @endif
 
-            @if ($errors->any())
-                <div class="p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            @if ($errors->any() && !$openUploadOnLoad)
+                <div class="p-4 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs sm:text-sm shadow-xs">
                     <ul class="list-disc list-inside space-y-1">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -23,114 +389,106 @@
                 </div>
             @endif
 
-            <!-- Form Unggah E-Book -->
-            <div class="bg-white shadow-sm sm:rounded-lg p-6">
-                <form method="POST" action="{{ route('ebooks.store') }}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
-                    @csrf
-                    <select name="id_buku" required class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm">
-                        <option value="">-- Pilih Buku --</option>
-                        @foreach ($books as $book)
-                            <option value="{{ $book->id }}" @selected(old('id_buku') == $book->id)>
-                                {{ $book->judul }}
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <select name="format_file" required class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm">
-                        @foreach (['pdf', 'epub', 'mobi'] as $fmt)
-                            <option value="{{ $fmt }}" @selected(old('format_file', 'pdf') === $fmt)>
-                                {{ strtoupper($fmt) }}
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <input type="file" name="file_ebook" required
-                           class="w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
-
-                    <x-primary-button class="justify-center">Unggah E-Book</x-primary-button>
-                </form>
-            </div>
-
             <!-- Pencarian & Daftar E-Book -->
-            <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-4">
-                <form method="GET" action="{{ route('ebooks.index') }}" class="flex flex-col sm:flex-row gap-2">
-                    <x-text-input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul buku atau ISBN..." class="w-full sm:w-72" />
-                    <select name="format_file" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm">
-                        <option value="">Semua Format</option>
-                        @foreach (['pdf', 'epub', 'mobi'] as $fmt)
-                            <option value="{{ $fmt }}" @selected(request('format_file') === $fmt)>{{ strtoupper($fmt) }}</option>
-                        @endforeach
-                    </select>
-                    <x-secondary-button type="submit">Filter</x-secondary-button>
-                </form>
+            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
+                <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-                            <tr>
-                                <th class="px-4 py-3 text-left">Judul Buku</th>
-                                <th class="px-4 py-3 text-left">Format</th>
-                                <th class="px-4 py-3 text-left">Ukuran</th>
-                                <th class="px-4 py-3 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            @forelse ($ebooks as $ebook)
-                                <tr>
-                                    <td class="px-4 py-3 font-medium text-gray-900">
-                                        {{ $ebook->book?->judul ?? '-' }}
-                                    </td>
-                                    <td class="px-4 py-3 uppercase text-xs font-semibold text-indigo-700">
-                                        {{ $ebook->format_file }}
-                                    </td>
-                                    <td class="px-4 py-3 text-gray-600">
-                                        {{ number_format((float) $ebook->ukuran_file, 2) }} MB
-                                    </td>
-                                    <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
-                                        <a href="{{ route('ebooks.download', $ebook) }}" class="text-indigo-600 hover:text-indigo-900 font-medium">
-                                            Unduh
-                                        </a>
-                                        
-                                        <!-- Form Hapus dengan SweetAlert2 -->
-                                        <form id="delete-form-{{ $ebook->id }}" method="POST" action="{{ route('ebooks.destroy', $ebook) }}" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="button" onclick="confirmDelete('{{ $ebook->id }}')" class="text-rose-600 hover:text-rose-800 font-medium">
-                                                Hapus
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="px-4 py-6 text-center text-gray-500">
-                                        Belum ada file e-book.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                <div class="p-6 space-y-4">
+                    <form method="GET" action="{{ route('ebooks.index') }}" class="flex flex-col sm:flex-row gap-2.5">
+                        <x-text-input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul buku atau ISBN..." class="w-full sm:w-80 rounded-xl text-sm" />
+                        <select name="format_file" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm text-sm">
+                            <option value="">Semua Format</option>
+                            @foreach (['pdf', 'epub', 'mobi'] as $fmt)
+                                <option value="{{ $fmt }}" @selected(request('format_file') === $fmt)>{{ strtoupper($fmt) }}</option>
+                            @endforeach
+                        </select>
+                        <x-secondary-button type="submit" class="rounded-xl">Filter</x-secondary-button>
+                        @if (request()->hasAny(['search', 'format_file']))
+                            <a href="{{ route('ebooks.index') }}" class="inline-flex items-center justify-center px-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition">
+                                Reset
+                            </a>
+                        @endif
+                    </form>
 
-                @if ($ebooks->hasPages())
-                    <div class="pt-2">
-                        {{ $ebooks->links() }}
+                    <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">Judul Buku</th>
+                                    <th class="px-4 py-3 text-left">Format</th>
+                                    <th class="px-4 py-3 text-left">Ukuran</th>
+                                    <th class="px-4 py-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200/80 bg-white">
+                                @forelse ($ebooks as $ebook)
+                                    <tr class="hover:bg-indigo-50/25 transition-colors">
+                                        <td class="px-4 py-3 font-medium text-slate-900">
+                                            {{ $ebook->book?->judul ?? '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 uppercase text-xs font-semibold text-indigo-700">
+                                            {{ $ebook->format_file }}
+                                        </td>
+                                        <td class="px-4 py-3 text-slate-600">
+                                            {{ number_format((float) $ebook->ukuran_file, 2) }} MB
+                                        </td>
+                                        <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
+                                            <a href="{{ route('ebooks.download', $ebook) }}" class="text-indigo-600 hover:text-indigo-900 font-medium">
+                                                Unduh
+                                            </a>
+
+                                            <form id="delete-form-{{ $ebook->id }}" method="POST" action="{{ route('ebooks.destroy', $ebook) }}" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="button" onclick="confirmDelete('{{ $ebook->id }}')" class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-8 text-center text-slate-500">
+                                            Belum ada file e-book.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
                     </div>
-                @endif
+
+                    @if ($ebooks->hasPages())
+                        <div class="pt-2">
+                            {{ $ebooks->links() }}
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Script JavaScript SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        @if (session('success'))
+            document.addEventListener('DOMContentLoaded', function () {
+                Swal.fire({
+                    title: 'Berhasil!',
+                    text: @js(session('success')),
+                    icon: 'success',
+                    confirmButtonColor: '#4f46e5',
+                    confirmButtonText: 'OK'
+                });
+            });
+        @endif
+
         function confirmDelete(id) {
             Swal.fire({
                 title: 'Apakah Anda yakin?',
                 text: "File e-book yang dihapus tidak dapat dikembalikan!",
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#e11d48', // Warna merah (rose-600)
-                cancelButtonColor: '#6b7280',  // Warna abu-abu (gray-500)
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#6b7280',
                 confirmButtonText: 'Ya, Hapus!',
                 cancelButtonText: 'Batal'
             }).then((result) => {

@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -25,10 +26,14 @@ class LoanController extends Controller
     private const DAMAGED_FINE = 15000;
     private const LOST_FINE = 50000;
 
+    private const FINE_STATUS_UNPAID = 'Belum Bayar';
+    private const FINE_STATUS_PARTIAL = 'Sebagian';
+    private const FINE_STATUS_PAID = 'Lunas';
+
     public function index(Request $request): View
     {
         $query = Loan::query()
-            ->with(['member.user', 'officer', 'details.copy.book', 'details.returnDetail.fines'])
+            ->with(['member.user', 'officer', 'details.copy.book', 'details.copy.rack', 'details.returnDetail.fines'])
             ->latest('id');
 
         if ($request->filled('status')) {
@@ -40,7 +45,8 @@ class LoanController extends Controller
             $query->where(function ($q) use ($search): void {
                 $q->where('kode_transaksi', 'like', "%{$search}%")
                     ->orWhereHas('member', fn ($m) => $m->where('no_kartu_member', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%")));
+                        ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%")))
+                    ->orWhereHas('details.copy.book', fn ($b) => $b->where('judul', 'like', "%{$search}%"));
             });
         }
 
@@ -69,13 +75,15 @@ class LoanController extends Controller
             ->orderBy('kode_barcode')
             ->get();
 
-        return view('loans.index', compact('loans', 'members', 'availableCopies'));
+        $hasItemDueDate = Schema::hasColumn('detail_peminjaman', 'tgl_jatuh_tempo');
+
+        return view('loans.index', compact('loans', 'members', 'availableCopies', 'hasItemDueDate'));
     }
 
     public function returnsIndex(Request $request): View
     {
         $query = Loan::query()
-            ->with(['member.user', 'officer', 'details.copy.book'])
+            ->with(['member.user', 'officer', 'details.copy.book', 'details.copy.rack'])
             ->where('status', 'aktif')
             ->latest('id');
 
@@ -84,13 +92,16 @@ class LoanController extends Controller
             $query->where(function ($q) use ($search): void {
                 $q->where('kode_transaksi', 'like', "%{$search}%")
                     ->orWhereHas('member', fn ($m) => $m->where('no_kartu_member', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%")));
+                        ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%")))
+                    ->orWhereHas('details.copy', fn ($c) => $c->where('kode_barcode', 'like', "%{$search}%")
+                        ->orWhereHas('book', fn ($b) => $b->where('judul', 'like', "%{$search}%")));
             });
         }
 
         $activeLoans = $query->paginate(10)->withQueryString();
+        $hasItemDueDate = Schema::hasColumn('detail_peminjaman', 'tgl_jatuh_tempo');
 
-        return view('returns.index', compact('activeLoans'));
+        return view('returns.index', compact('activeLoans', 'hasItemDueDate'));
     }
 
     public function finesIndex(Request $request): View
@@ -100,7 +111,12 @@ class LoanController extends Controller
             ->latest('id');
 
         if ($request->filled('status_pembayaran')) {
-            $query->where('status_pembayaran', (string) $request->string('status_pembayaran'));
+            $statusFilter = (string) $request->string('status_pembayaran');
+            if (in_array($statusFilter, [self::FINE_STATUS_UNPAID, 'Belum Lunas'], true)) {
+                $query->whereIn('status_pembayaran', [self::FINE_STATUS_UNPAID, 'Belum Lunas']);
+            } else {
+                $query->where('status_pembayaran', $statusFilter);
+            }
         }
 
         if ($request->filled('search')) {
@@ -128,10 +144,15 @@ class LoanController extends Controller
             'tgl_jatuh_tempo' => ['required', 'date', 'after_or_equal:tgl_pinjam'],
             'copy_ids' => ['required', 'array', 'min:1'],
             'copy_ids.*' => ['required', 'integer', 'distinct', Rule::exists('eksemplar_buku', 'id')],
+            'item_due_dates' => ['nullable', 'array'],
+            'item_due_dates.*' => ['nullable', 'date'],
         ]);
 
+        $hasItemDueDate = Schema::hasColumn('detail_peminjaman', 'tgl_jatuh_tempo');
+        $defaultDueDate = Carbon::parse($validated['tgl_jatuh_tempo']);
+
         try {
-            DB::transaction(function () use ($validated): void {
+            DB::transaction(function () use ($validated, $hasItemDueDate, $defaultDueDate): void {
                 $member = Member::query()->lockForUpdate()->findOrFail((int) $validated['id_member']);
 
                 $activeBorrowedCount = LoanDetail::query()
@@ -156,8 +177,24 @@ class LoanController extends Controller
                 foreach ($copies as $copy) {
                     if ($copy->status !== 'Tersedia' || $copy->kondisi === 'Hilang') {
                         throw ValidationException::withMessages([
-                            'limit' => "Eksemplar {$copy->kode_barcode} tidak tersedia untuk dipinjam.",
+                            'copy_ids' => "Eksemplar {$copy->kode_barcode} tidak tersedia untuk dipinjam.",
                         ]);
+                    }
+                }
+
+                $maxDueDate = $defaultDueDate->copy();
+                $itemDueMap = [];
+                foreach ($validated['copy_ids'] as $copyId) {
+                    $rawDue = $validated['item_due_dates'][(string) $copyId] ?? $validated['item_due_dates'][$copyId] ?? null;
+                    $due = $rawDue ? Carbon::parse($rawDue) : $defaultDueDate->copy();
+                    if ($due->lt(Carbon::parse($validated['tgl_pinjam']))) {
+                        throw ValidationException::withMessages([
+                            'item_due_dates' => 'Tanggal jatuh tempo per buku tidak boleh lebih awal dari tanggal pinjam.',
+                        ]);
+                    }
+                    $itemDueMap[(int) $copyId] = $due->toDateString();
+                    if ($due->gt($maxDueDate)) {
+                        $maxDueDate = $due->copy();
                     }
                 }
 
@@ -166,7 +203,7 @@ class LoanController extends Controller
                     'id_member' => $member->id,
                     'id_petugas' => Auth::id(),
                     'tgl_pinjam' => $validated['tgl_pinjam'],
-                    'tgl_jatuh_tempo' => $validated['tgl_jatuh_tempo'],
+                    'tgl_jatuh_tempo' => $maxDueDate->toDateString(),
                     'tgl_kembali' => null,
                     'status' => 'aktif',
                 ]);
@@ -174,11 +211,16 @@ class LoanController extends Controller
                 $affectedBookIds = [];
 
                 foreach ($copies as $copy) {
-                    LoanDetail::query()->create([
+                    $payload = [
                         'id_peminjaman' => $loan->id,
                         'id_eksemplar' => $copy->id,
                         'status' => 'dipinjam',
-                    ]);
+                    ];
+                    if ($hasItemDueDate) {
+                        $payload['tgl_jatuh_tempo'] = $itemDueMap[(int) $copy->id] ?? $defaultDueDate->toDateString();
+                    }
+
+                    LoanDetail::query()->create($payload);
 
                     $copy->update([
                         'status' => 'Dipinjam',
@@ -194,12 +236,178 @@ class LoanController extends Controller
         } catch (ValidationException $e) {
             return back()
                 ->withInput()
-                ->withErrors($e->errors())
-                ->with('center_notification_title', 'Batas Peminjaman Tercapai')
-                ->with('center_notification', collect($e->errors())->flatten()->first());
+                ->withErrors($e->errors());
         }
 
         return redirect()->route('loans.index')->with('success', 'Transaksi peminjaman berhasil dicatat.');
+    }
+
+    public function update(Request $request, Loan $loan): RedirectResponse
+    {
+        $hasReturnedItems = $loan->details()->where('status', 'dikembalikan')->exists();
+        if ($loan->status === 'selesai' || $hasReturnedItems) {
+            return back()->withErrors([
+                'loan' => 'Transaksi yang sudah selesai atau memiliki buku yang sudah dikembalikan tidak dapat diedit.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'tgl_pinjam' => ['required', 'date'],
+            'tgl_jatuh_tempo' => ['required', 'date', 'after_or_equal:tgl_pinjam'],
+            'copy_ids' => ['required', 'array', 'min:1'],
+            'copy_ids.*' => ['required', 'integer', 'distinct', Rule::exists('eksemplar_buku', 'id')],
+            'item_due_dates' => ['nullable', 'array'],
+            'item_due_dates.*' => ['nullable', 'date'],
+        ]);
+
+        $hasItemDueDate = Schema::hasColumn('detail_peminjaman', 'tgl_jatuh_tempo');
+        $defaultDueDate = Carbon::parse($validated['tgl_jatuh_tempo']);
+
+        try {
+            DB::transaction(function () use ($loan, $validated, $hasItemDueDate, $defaultDueDate): void {
+                $member = Member::query()->lockForUpdate()->findOrFail((int) $loan->id_member);
+
+                $otherActiveCount = LoanDetail::query()
+                    ->where('status', 'dipinjam')
+                    ->where('id_peminjaman', '!=', $loan->id)
+                    ->whereHas('loan', fn ($q) => $q->where('id_member', $member->id)->where('status', 'aktif'))
+                    ->count();
+
+                $newCount = count($validated['copy_ids']);
+                if ($otherActiveCount + $newCount > (int) $member->limit_pinjam_buku) {
+                    throw ValidationException::withMessages([
+                        'limit' => "Total pinjaman melebihi limit anggota (pinjaman lain aktif: {$otherActiveCount}, limit: {$member->limit_pinjam_buku}, diminta: {$newCount}).",
+                    ]);
+                }
+
+                $existingDetails = LoanDetail::query()->where('id_peminjaman', $loan->id)->get();
+                $existingCopyIds = $existingDetails->pluck('id_eksemplar')->map(fn ($v) => (int) $v)->all();
+                $targetCopyIds = array_map('intval', $validated['copy_ids']);
+
+                $removedCopyIds = array_diff($existingCopyIds, $targetCopyIds);
+                $addedCopyIds = array_diff($targetCopyIds, $existingCopyIds);
+
+                $affectedBookIds = [];
+
+                if (! empty($removedCopyIds)) {
+                    $removedCopies = BookCopy::query()->whereIn('id', $removedCopyIds)->lockForUpdate()->get();
+                    foreach ($removedCopies as $rc) {
+                        $rc->update([
+                            'status' => $rc->kondisi === 'Hilang' ? 'Perawatan' : 'Tersedia',
+                        ]);
+                        $affectedBookIds[] = (int) $rc->id_buku;
+                    }
+                    LoanDetail::query()
+                        ->where('id_peminjaman', $loan->id)
+                        ->whereIn('id_eksemplar', $removedCopyIds)
+                        ->delete();
+                }
+
+                if (! empty($addedCopyIds)) {
+                    $addedCopies = BookCopy::query()->whereIn('id', $addedCopyIds)->lockForUpdate()->get();
+                    foreach ($addedCopies as $ac) {
+                        if ($ac->status !== 'Tersedia' || $ac->kondisi === 'Hilang') {
+                            throw ValidationException::withMessages([
+                                'copy_ids' => "Eksemplar {$ac->kode_barcode} tidak tersedia.",
+                            ]);
+                        }
+                    }
+                }
+
+                $maxDueDate = $defaultDueDate->copy();
+                $itemDueMap = [];
+                foreach ($targetCopyIds as $copyId) {
+                    $rawDue = $validated['item_due_dates'][(string) $copyId] ?? $validated['item_due_dates'][$copyId] ?? null;
+                    $due = $rawDue ? Carbon::parse($rawDue) : $defaultDueDate->copy();
+                    if ($due->lt(Carbon::parse($validated['tgl_pinjam']))) {
+                        throw ValidationException::withMessages([
+                            'item_due_dates' => 'Tanggal jatuh tempo per buku tidak boleh lebih awal dari tanggal pinjam.',
+                        ]);
+                    }
+                    $itemDueMap[$copyId] = $due->toDateString();
+                    if ($due->gt($maxDueDate)) {
+                        $maxDueDate = $due->copy();
+                    }
+                }
+
+                foreach ($targetCopyIds as $copyId) {
+                    $detailPayload = [];
+                    if ($hasItemDueDate) {
+                        $detailPayload['tgl_jatuh_tempo'] = $itemDueMap[$copyId];
+                    }
+
+                    $existingDetail = LoanDetail::query()
+                        ->where('id_peminjaman', $loan->id)
+                        ->where('id_eksemplar', $copyId)
+                        ->first();
+
+                    if ($existingDetail) {
+                        if (! empty($detailPayload)) {
+                            $existingDetail->update($detailPayload);
+                        }
+                    } else {
+                        LoanDetail::query()->create(array_merge([
+                            'id_peminjaman' => $loan->id,
+                            'id_eksemplar' => $copyId,
+                            'status' => 'dipinjam',
+                        ], $detailPayload));
+
+                        $copy = BookCopy::query()->lockForUpdate()->findOrFail($copyId);
+                        $copy->update(['status' => 'Dipinjam']);
+                        $affectedBookIds[] = (int) $copy->id_buku;
+                    }
+                }
+
+                $loan->update([
+                    'tgl_pinjam' => $validated['tgl_pinjam'],
+                    'tgl_jatuh_tempo' => $maxDueDate->toDateString(),
+                ]);
+
+                foreach (array_unique($affectedBookIds) as $bookId) {
+                    $this->syncBookStock($bookId);
+                }
+            });
+        } catch (ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
+        }
+
+        return redirect()->route('loans.index')->with('success', "Transaksi {$loan->kode_transaksi} berhasil diperbarui.");
+    }
+
+    public function destroy(Loan $loan): RedirectResponse
+    {
+        $hasReturnedItems = $loan->details()->where('status', 'dikembalikan')->exists();
+        if ($loan->status === 'selesai' || $hasReturnedItems) {
+            return back()->withErrors([
+                'loan' => 'Transaksi yang sudah selesai atau sudah memiliki pengembalian buku tidak dapat dihapus.',
+            ]);
+        }
+
+        $kode = $loan->kode_transaksi;
+
+        DB::transaction(function () use ($loan): void {
+            $affectedBookIds = [];
+            $details = LoanDetail::query()->where('id_peminjaman', $loan->id)->get();
+
+            foreach ($details as $detail) {
+                $copy = BookCopy::query()->lockForUpdate()->find($detail->id_eksemplar);
+                if ($copy) {
+                    $copy->update([
+                        'status' => $copy->kondisi === 'Hilang' ? 'Perawatan' : 'Tersedia',
+                    ]);
+                    $affectedBookIds[] = (int) $copy->id_buku;
+                }
+            }
+
+            LoanDetail::query()->where('id_peminjaman', $loan->id)->delete();
+            $loan->delete();
+
+            foreach (array_unique($affectedBookIds) as $bookId) {
+                $this->syncBookStock($bookId);
+            }
+        });
+
+        return redirect()->route('loans.index')->with('success', "Transaksi {$kode} berhasil dihapus dan stok eksemplar dikembalikan.");
     }
 
     public function processReturn(Request $request, Loan $loan): RedirectResponse
@@ -207,40 +415,59 @@ class LoanController extends Controller
         if ($loan->status === 'selesai') {
             return redirect()
                 ->route('returns.index')
-                ->with('center_notification_title', 'Status Transaksi')
-                ->with('center_notification', 'Transaksi peminjaman ini sudah selesai.');
+                ->withErrors(['status' => 'Transaksi peminjaman ini sudah selesai.']);
         }
 
         $validated = $request->validate([
+            'tgl_kembali' => ['nullable', 'date'],
+            'selected_detail_ids' => ['required', 'array', 'min:1'],
+            'selected_detail_ids.*' => ['required', 'integer', Rule::exists('detail_peminjaman', 'id')],
             'items' => ['required', 'array', 'min:1'],
             'items.*.loan_detail_id' => ['required', 'integer', Rule::exists('detail_peminjaman', 'id')],
             'items.*.status_penyelesaian' => ['required', Rule::in(['Dikembalikan Bagus', 'Dikembalikan Rusak', 'Dinyatakan Hilang'])],
             'items.*.catatan_kondisi' => ['nullable', 'string'],
         ]);
 
-        DB::transaction(function () use ($loan, $validated): void {
-            $returnDate = Carbon::today();
-            $dueDate = Carbon::parse($loan->tgl_jatuh_tempo)->startOfDay();
-            $lateDays = max(0, $dueDate->diffInDays($returnDate, false));
+        $selectedIds = array_map('intval', $validated['selected_detail_ids']);
+        $itemsByDetailId = collect($validated['items'])->keyBy(fn ($row) => (int) $row['loan_detail_id']);
+        $hasItemDueDate = Schema::hasColumn('detail_peminjaman', 'tgl_jatuh_tempo');
+
+        DB::transaction(function () use ($loan, $validated, $selectedIds, $itemsByDetailId, $hasItemDueDate): void {
+            $returnDate = ! empty($validated['tgl_kembali'])
+                ? Carbon::parse($validated['tgl_kembali'])->startOfDay()
+                : Carbon::today();
 
             $bookReturn = BookReturn::query()->create([
                 'kode_pengembalian' => $this->generateReturnCode(),
                 'id_peminjaman' => $loan->id,
                 'id_petugas' => Auth::id(),
-                'waktu_pengembalian' => now(),
+                'waktu_pengembalian' => $returnDate->copy()->setTimeFrom(now()),
             ]);
 
             $affectedBookIds = [];
 
-            foreach ($validated['items'] as $item) {
+            foreach ($selectedIds as $detailId) {
+                if (! $itemsByDetailId->has($detailId)) {
+                    continue;
+                }
+
+                $item = $itemsByDetailId->get($detailId);
+
                 $loanDetail = LoanDetail::query()
-                    ->where('id', (int) $item['loan_detail_id'])
+                    ->where('id', $detailId)
                     ->where('id_peminjaman', $loan->id)
                     ->firstOrFail();
 
                 if ($loanDetail->status === 'dikembalikan') {
                     continue;
                 }
+
+                $rawDue = ($hasItemDueDate && ! empty($loanDetail->tgl_jatuh_tempo))
+                    ? $loanDetail->tgl_jatuh_tempo
+                    : $loan->tgl_jatuh_tempo;
+
+                $dueDate = Carbon::parse($rawDue)->startOfDay();
+                $lateDays = max(0, (int) $dueDate->diffInDays($returnDate, false));
 
                 $copy = BookCopy::query()->lockForUpdate()->findOrFail($loanDetail->id_eksemplar);
                 $resolution = $item['status_penyelesaian'];
@@ -270,7 +497,7 @@ class LoanController extends Controller
                         'jenis_denda' => 'Rusak',
                         'jumlah_denda' => self::DAMAGED_FINE,
                         'jumlah_dibayar' => 0,
-                        'status_pembayaran' => 'Belum Bayar',
+                        'status_pembayaran' => self::FINE_STATUS_UNPAID,
                         'keterangan' => 'Denda kondisi buku rusak saat pengembalian.',
                     ]);
                 } else {
@@ -284,7 +511,7 @@ class LoanController extends Controller
                         'jenis_denda' => 'Hilang',
                         'jumlah_denda' => self::LOST_FINE,
                         'jumlah_dibayar' => 0,
-                        'status_pembayaran' => 'Belum Bayar',
+                        'status_pembayaran' => self::FINE_STATUS_UNPAID,
                         'keterangan' => 'Denda eksemplar dinyatakan hilang.',
                     ]);
                 }
@@ -295,8 +522,8 @@ class LoanController extends Controller
                         'jenis_denda' => 'Terlambat',
                         'jumlah_denda' => $lateDays * self::DAILY_LATE_FINE,
                         'jumlah_dibayar' => 0,
-                        'status_pembayaran' => 'Belum Bayar',
-                        'keterangan' => "Terlambat {$lateDays} hari dari jatuh tempo.",
+                        'status_pembayaran' => self::FINE_STATUS_UNPAID,
+                        'keterangan' => "Terlambat {$lateDays} hari (jatuh tempo {$dueDate->format('d/m/Y')}).",
                     ]);
                 }
 
@@ -320,7 +547,7 @@ class LoanController extends Controller
             }
         });
 
-        return redirect()->route('returns.index')->with('success', 'Pengembalian buku berhasil diproses.');
+        return redirect()->route('returns.index')->with('success', 'Pengembalian buku yang dipilih berhasil diproses.');
     }
 
     public function payFine(Request $request, Fine $fine): RedirectResponse
@@ -336,8 +563,7 @@ class LoanController extends Controller
         if ($sisaDenda <= 0) {
             return redirect()
                 ->route('fines.index')
-                ->with('center_notification_title', 'Status Denda')
-                ->with('center_notification', 'Denda ini sudah lunas.');
+                ->with('success', 'Denda ini sudah lunas.');
         }
 
         $nominalMasuk = (float) $validated['bayar'];
@@ -345,11 +571,11 @@ class LoanController extends Controller
         $diterapkanKeDenda = min($sisaDenda, $nominalMasuk);
         $dibayarBaru = min($jumlahDenda, $dibayarLama + $diterapkanKeDenda);
 
-        $status = 'Belum Bayar';
+        $status = self::FINE_STATUS_UNPAID;
         if ($dibayarBaru >= $jumlahDenda) {
-            $status = 'Lunas';
+            $status = self::FINE_STATUS_PAID;
         } elseif ($dibayarBaru > 0) {
-            $status = 'Sebagian';
+            $status = self::FINE_STATUS_PARTIAL;
         }
 
         $fine->update([
@@ -358,17 +584,13 @@ class LoanController extends Controller
             'tgl_pembayaran' => now(),
         ]);
 
+        $message = 'Pembayaran denda berhasil dicatat.';
         if ($kembalian > 0) {
             $formattedKembalian = number_format($kembalian, 0, ',', '.');
-
-            return redirect()
-                ->route('fines.index')
-                ->with('success', 'Pembayaran denda berhasil dicatat.')
-                ->with('center_notification_title', 'Uang Kembalian Denda')
-                ->with('center_notification', "Pembayaran diterima. Uang kembalian untuk anggota: Rp {$formattedKembalian}.");
+            $message .= " Kembalian anggota: Rp {$formattedKembalian}.";
         }
 
-        return redirect()->route('fines.index')->with('success', 'Pembayaran denda berhasil diperbarui.');
+        return redirect()->route('fines.index')->with('success', $message);
     }
 
     private function generateLoanCode(): string
@@ -412,14 +634,11 @@ class LoanController extends Controller
     public function memberHistory(): View
     {
         $user = Auth::user();
-        
-        // Cari data member yang berelasi dengan user yang sedang login
         $member = Member::query()->where('user_id', $user->id)->first();
 
         if (! $member) {
             $loans = collect();
         } else {
-            // Ambil riwayat peminjaman milik member tersebut beserta detail bukunya
             $loans = Loan::query()
                 ->with(['officer', 'details.copy.book', 'details.returnDetail.fines'])
                 ->where('id_member', $member->id)

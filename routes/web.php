@@ -55,7 +55,36 @@ Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->
 // ==========================================
 Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')->group(function () {
     Route::get('/dashboard', function () {
-        return view('petugas.dashboard');
+        $unpaidFinesTotal = (float) Fine::query()
+            ->where('status_pembayaran', '!=', 'Lunas')
+            ->selectRaw('COALESCE(SUM(GREATEST(0, jumlah_denda - jumlah_dibayar)), 0) as sisa_denda')
+            ->value('sisa_denda');
+
+        $alertThreshold = Carbon::today()->addDays(2)->toDateString();
+
+        $alertLoans = Loan::query()
+            ->with(['member.user', 'details.copy.book'])
+            ->where('status', 'aktif')
+            ->whereDate('tgl_jatuh_tempo', '<=', $alertThreshold)
+            ->orderBy('tgl_jatuh_tempo')
+            ->get();
+
+        $stats = [
+            'total_books' => Book::query()->count(),
+            'available_stock' => (int) Book::query()->sum('stok_tersedia'),
+            'categories' => Category::query()->count(),
+            'ebooks' => Ebook::query()->count(),
+            'active_loans' => Loan::query()->where('status', 'aktif')->count(),
+            'unpaid_fines' => $unpaidFinesTotal,
+        ];
+
+        $recentBooks = Book::query()
+            ->with(['publisher', 'authors', 'categories'])
+            ->latest('id')
+            ->take(5)
+            ->get();
+
+        return view('petugas.dashboard', compact('stats', 'recentBooks', 'alertLoans'));
     })->name('dashboard');
 
     Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
@@ -110,8 +139,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 // 4. ROUTE OPERASIONAL & MANAJEMEN MEMBER (Bisa diakses Admin & Petugas)
 // ==========================================
 Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
-    // Lihat Daftar User / Member
+    // Lihat Daftar User / Member & Hapus User (Soft Delete)
     Route::get('users', [AdminUserController::class, 'index'])->name('admin.users.index');
+    Route::delete('users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
+    Route::post('users/{id}/restore', [AdminUserController::class, 'restore'])->name('admin.users.restore');
 
     // Persetujuan Member Baru
     Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
@@ -119,14 +150,17 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::delete('member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('admin.member.reject');
 
     // Sirkulasi
-    Route::get('loans', [LoanController::class, 'index'])->name('loans.index');
-    Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
-    
-    Route::get('returns', [LoanController::class, 'returnsIndex'])->name('returns.index');
-    Route::post('loans/{loan}/return', [LoanController::class, 'processReturn'])->name('loans.return');
-    
-    Route::get('fines', [LoanController::class, 'finesIndex'])->name('fines.index');
-    Route::patch('fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
+    Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+    Route::post('/loans', [LoanController::class, 'store'])->name('loans.store');
+    Route::patch('/loans/{loan}', [LoanController::class, 'update'])->name('loans.update');
+    Route::delete('/loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy');
+    Route::post('/loans/{loan}/return', [LoanController::class, 'processReturn'])->name('loans.return');
+
+    Route::get('/returns', [LoanController::class, 'returnsIndex'])->name('returns.index');
+
+    Route::get('/fines', [LoanController::class, 'finesIndex'])->name('fines.index');
+    Route::patch('/fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
+
 
     // Katalog, Eksemplar, Ebook & Master Data
     Route::resource('authors', AuthorController::class)->except(['create', 'show', 'edit']);

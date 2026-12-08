@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Loan;
 use App\Models\Member;
+use App\Models\MemberRegistration;
 use App\Models\Role;
 use App\Models\User;
-use App\Models\MemberRegistration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +18,10 @@ class AdminUserController extends Controller
     public function index(Request $request): View
     {
         $user = auth()->user();
-        $userRole = $user->role->role ?? '';
+        $userRole = strtolower($user->role->role ?? '');
 
         $tab = $request->string('tab')->toString();
-        
+
         // Jika yang login adalah petugas, paksa tab langsung ke 'member'
         if ($userRole === 'petugas') {
             $tab = 'member';
@@ -55,7 +56,7 @@ class AdminUserController extends Controller
         $memberUsers = User::query()
             ->with(['role', 'member'])
             ->where(function ($q): void {
-                $q->whereHas('role', fn ($r) => $r->where('role', 'member'))
+                $q->whereHas('role', fn ($r) => $r->whereIn('role', ['member', 'anggota']))
                     ->orWhereHas('member');
             })
             ->when($search !== '' && $tab === 'member', function ($q) use ($search): void {
@@ -70,10 +71,40 @@ class AdminUserController extends Controller
             ->paginate(10, ['*'], 'member_page')
             ->withQueryString();
 
+        // Akun terhapus (soft deleted):
+        // - Admin: melihat petugas & member yang terhapus
+        // - Petugas: hanya melihat member yang terhapus
+        $allowedTrashedRoles = $userRole === 'admin'
+            ? ['petugas', 'member', 'anggota']
+            : ['member', 'anggota'];
+
+        $trashedUsers = User::onlyTrashed()
+            ->with(['role', 'member' => fn ($q) => $q->withTrashed()])
+            ->whereHas('role', fn ($r) => $r->whereIn('role', $allowedTrashedRoles))
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('nama', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('member', fn ($m) => $m->withTrashed()
+                            ->where('no_kartu_member', 'like', "%{$search}%")
+                            ->orWhere('no_telp', 'like', "%{$search}%"));
+                });
+            })
+            ->orderByDesc('deleted_at')
+            ->paginate(10, ['*'], 'trashed_page')
+            ->withQueryString();
+
         // Ambil jumlah total pendaftaran yang sedang menunggu persetujuan
         $pendingCount = MemberRegistration::count();
 
-        return view('admin.users.index', compact('tab', 'search', 'staffUsers', 'memberUsers', 'pendingCount'));
+        return view('admin.users.index', compact(
+            'tab',
+            'search',
+            'staffUsers',
+            'memberUsers',
+            'trashedUsers',
+            'pendingCount'
+        ));
     }
 
     public function createStaff(): View
@@ -220,6 +251,106 @@ class AdminUserController extends Controller
             ->with('success', 'Data akun admin/petugas berhasil diperbarui.');
     }
 
+    /**
+     * Menghapus akun (Soft Delete):
+     * - Admin: bisa menghapus petugas dan member (role admin dilindungi).
+     * - Petugas: hanya bisa menghapus role member.
+     */
+    public function destroy(User $user): RedirectResponse
+    {
+        $actorRole = strtolower(auth()->user()->role->role ?? '');
+        $targetRole = strtolower($user->role->role ?? '');
+        $isMemberTarget = in_array($targetRole, ['member', 'anggota'], true) || $user->member !== null;
+
+        if ($targetRole === 'admin') {
+            return back()->with('error', 'Akun dengan role Admin dilindungi dan tidak dapat dihapus.');
+        }
+
+        if ((int) auth()->id() === (int) $user->id) {
+            return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang Anda gunakan.');
+        }
+
+        if ($actorRole === 'petugas' && ! $isMemberTarget) {
+            return back()->with('error', 'Petugas hanya diizinkan menghapus akun dengan role Member.');
+        }
+
+        if ($actorRole === 'admin' && $targetRole !== 'petugas' && ! $isMemberTarget) {
+            return back()->with('error', 'Akun ini tidak dapat dihapus.');
+        }
+
+        if ($isMemberTarget && $user->member) {
+            $hasActiveLoans = Loan::query()
+                ->where('id_member', $user->member->id)
+                ->where('status', 'aktif')
+                ->exists();
+
+            if ($hasActiveLoans) {
+                return back()->with('error', 'Akun member tidak dapat dihapus karena masih memiliki peminjaman buku yang aktif.');
+            }
+        }
+
+        DB::transaction(function () use ($user): void {
+            if ($user->member) {
+                $user->member()->delete();
+            }
+
+            $user->delete();
+        });
+
+        $tabRedirect = ($actorRole === 'admin' && $targetRole === 'petugas') ? 'staff' : 'member';
+
+        return redirect()
+            ->route('admin.users.index', ['tab' => $tabRedirect])
+            ->with('success', "Akun {$user->nama} berhasil dihapus (soft delete).");
+    }
+
+    /**
+     * Memulihkan akun (Restore Soft Delete):
+     * - Admin: bisa memulihkan akun petugas dan member.
+     * - Petugas: hanya bisa memulihkan akun role member.
+     */
+    public function restore(int $id): RedirectResponse
+    {
+        $actorRole = strtolower(auth()->user()->role->role ?? '');
+
+        $user = User::withTrashed()
+            ->with(['role', 'member' => fn ($q) => $q->withTrashed()])
+            ->findOrFail($id);
+
+        $targetRole = strtolower($user->role->role ?? '');
+        $isMemberTarget = in_array($targetRole, ['member', 'anggota'], true) || $user->member !== null;
+
+        if ($targetRole === 'admin') {
+            return back()->with('error', 'Akun dengan role Admin tidak dapat dipulihkan melalui fitur ini.');
+        }
+
+        if ($actorRole === 'petugas' && ! $isMemberTarget) {
+            return back()->with('error', 'Petugas hanya diizinkan memulihkan akun dengan role Member.');
+        }
+
+        if ($actorRole === 'admin' && $targetRole !== 'petugas' && ! $isMemberTarget) {
+            return back()->with('error', 'Akun ini tidak dapat dipulihkan.');
+        }
+
+        if (! $user->trashed()) {
+            return back()->with('error', 'Akun tersebut tidak dalam status terhapus.');
+        }
+
+        DB::transaction(function () use ($user): void {
+            $user->restore();
+
+            if ($user->member && $user->member->trashed()) {
+                $user->member->restore();
+            }
+        });
+
+        $tabRedirect = ($actorRole === 'admin' && $targetRole === 'petugas') ? 'staff' : 'member';
+
+        return redirect()
+            ->route('admin.users.index', ['tab' => $tabRedirect])
+            ->with('success', "Akun {$user->nama} berhasil dipulihkan.");
+    }
+
     private function generateMemberCardNumber(): string
     {
         do {
@@ -242,8 +373,8 @@ class AdminUserController extends Controller
         $user = User::create([
             'nama' => $reg->nama,
             'email' => $reg->email,
-            'password' => $reg->password, 
-            'role_id' => 3, // 3 = anggota
+            'password' => $reg->password,
+            'role_id' => 3,
             'status' => 'active',
         ]);
 

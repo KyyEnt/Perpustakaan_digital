@@ -61,6 +61,10 @@
 
     $userRole = $authUser?->role?->role ?? '';
     $isStaffOrAdmin = in_array($userRole, ['admin', 'petugas']);
+    $dashboardRoute = $userRole === 'petugas' ? route('petugas.dashboard') : route('admin.dashboard');
+    $isDashboardActive = $userRole === 'petugas'
+        ? request()->routeIs('petugas.dashboard')
+        : request()->routeIs('admin.dashboard');
 
     $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
     $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
@@ -88,9 +92,9 @@
                 x-data="{ circulationOpen: {{ $isCirculationActive ? 'true' : 'false' }}, masterOpen: {{ $isMasterActive ? 'true' : 'false' }} }">
 
                 <!-- Dashboard -->
-                <a href="{{ route('admin.dashboard') }}" title="Dashboard"
-                    class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ request()->routeIs('admin.dashboard') ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/30' : 'hover:bg-slate-800/80 hover:text-white text-slate-400 hover:translate-x-1' }}">
-                    @if(request()->routeIs('admin.dashboard'))
+                <a href="{{ $dashboardRoute }}" title="Dashboard"
+                    class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isDashboardActive ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/30' : 'hover:bg-slate-800/80 hover:text-white text-slate-400 hover:translate-x-1' }}">
+                    @if($isDashboardActive)
                     <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full"></span>
                     @endif
                     <svg class="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
