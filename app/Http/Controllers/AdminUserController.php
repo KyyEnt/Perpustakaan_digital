@@ -16,26 +16,41 @@ class AdminUserController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = auth()->user();
+        $userRole = $user->role->role ?? '';
+
         $tab = $request->string('tab')->toString();
-        if (! in_array($tab, ['staff', 'member'], true)) {
+        
+        // Jika yang login adalah petugas, paksa tab langsung ke 'member'
+        if ($userRole === 'petugas') {
+            $tab = 'member';
+        } elseif (! in_array($tab, ['staff', 'member'], true)) {
             $tab = 'staff';
         }
 
         $search = trim((string) $request->string('search'));
 
-        $staffUsers = User::query()
-            ->with('role')
-            ->whereHas('role', fn ($r) => $r->whereIn('role', ['admin', 'petugas']))
-            ->when($search !== '' && $tab === 'staff', function ($q) use ($search): void {
-                $q->where(function ($sub) use ($search): void {
-                    $sub->where('nama', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('role', fn ($r) => $r->where('role', 'like', "%{$search}%"));
-                });
-            })
-            ->orderByDesc('id')
-            ->paginate(10, ['*'], 'staff_page')
-            ->withQueryString();
+        // Jika admin, ambil data staff. Jika petugas, buat paginator kosong agar method total() di Blade tidak error.
+        if ($userRole === 'admin') {
+            $staffUsers = User::query()
+                ->with('role')
+                ->whereHas('role', fn ($r) => $r->whereIn('role', ['admin', 'petugas']))
+                ->when($search !== '' && $tab === 'staff', function ($q) use ($search): void {
+                    $q->where(function ($sub) use ($search): void {
+                        $sub->where('nama', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('role', fn ($r) => $r->where('role', 'like', "%{$search}%"));
+                    });
+                })
+                ->orderByDesc('id')
+                ->paginate(10, ['*'], 'staff_page')
+                ->withQueryString();
+        } else {
+            $staffUsers = User::query()
+                ->where('id', 0)
+                ->paginate(10, ['*'], 'staff_page')
+                ->withQueryString();
+        }
 
         $memberUsers = User::query()
             ->with(['role', 'member'])
@@ -60,6 +75,7 @@ class AdminUserController extends Controller
 
         return view('admin.users.index', compact('tab', 'search', 'staffUsers', 'memberUsers', 'pendingCount'));
     }
+
     public function createStaff(): View
     {
         $petugasRoleId = (int) (Role::query()->where('role', 'petugas')->value('id') ?? 2);
@@ -226,7 +242,7 @@ class AdminUserController extends Controller
         $user = User::create([
             'nama' => $reg->nama,
             'email' => $reg->email,
-            'password' => $reg->password, // Sudah ter-hash dari proses register
+            'password' => $reg->password, 
             'role_id' => 3, // 3 = anggota
             'status' => 'active',
         ]);

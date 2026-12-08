@@ -58,7 +58,6 @@ Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')
         return view('petugas.dashboard');
     })->name('dashboard');
 
-    // Tambahkan rute ini di dalam group petugas agar sesuai dengan view dashboard.blade.php
     Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
     Route::get('/returns', [LoanController::class, 'returnsIndex'])->name('returns.index');
 });
@@ -100,22 +99,25 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         return view('admin.dashboard', compact('stats', 'recentBooks', 'alertLoans'));
     })->name('dashboard');
 
-    // Manajemen User khusus admin
-    Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+    // Manajemen Staf khusus admin
     Route::get('users/staff/create', [AdminUserController::class, 'createStaff'])->name('users.staff.create');
     Route::post('users/staff', [AdminUserController::class, 'storeStaff'])->name('users.staff.store');
     Route::get('users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
     Route::put('users/{user}', [AdminUserController::class, 'update'])->name('users.update');
-
-    Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('member.requests');
-    Route::post('member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('member.approve');
-    Route::delete('member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('member.reject');
 });
 
 // ==========================================
-// 4. ROUTE OPERASIONAL (Bisa diakses Admin & Petugas)
+// 4. ROUTE OPERASIONAL & MANAJEMEN MEMBER (Bisa diakses Admin & Petugas)
 // ==========================================
 Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
+    // Lihat Daftar User / Member
+    Route::get('users', [AdminUserController::class, 'index'])->name('admin.users.index');
+
+    // Persetujuan Member Baru
+    Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
+    Route::post('member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('admin.member.approve');
+    Route::delete('member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('admin.member.reject');
+
     // Sirkulasi
     Route::get('loans', [LoanController::class, 'index'])->name('loans.index');
     Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
