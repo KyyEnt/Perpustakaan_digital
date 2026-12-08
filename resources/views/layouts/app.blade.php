@@ -15,11 +15,18 @@
     <!-- SweetAlert2 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <!-- Alpine.js (dimuat hanya jika app.js belum menginisialisasi window.Alpine) -->
+    <script>
+        if (!window.Alpine) {
+            const alpineScript = document.createElement('script');
+            alpineScript.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js';
+            alpineScript.defer = true;
+            document.head.appendChild(alpineScript);
+        }
+    </script>
 
     <style>
         :root {
@@ -44,6 +51,10 @@
         [x-cloak] {
             display: none !important;
         }
+
+        .swal2-container {
+            z-index: 100000 !important;
+        }
     </style>
 </head>
 
@@ -51,23 +62,23 @@
     x-data="{ sidebarOpen: true, mobileOpen: false }">
 
     @php
-    $authUser = Auth::user();
-    $displayName = $authUser?->nama ?? $authUser?->name ?? __('Pengguna');
-    $initials = collect(preg_split('/\s+/', trim($displayName)))
-    ->filter()
-    ->take(2)
-    ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
-    ->implode('');
+        $authUser = Auth::user();
+        $displayName = $authUser?->nama ?? $authUser?->name ?? __('Pengguna');
+        $initials = collect(preg_split('/\s+/', trim($displayName)))
+            ->filter()
+            ->take(2)
+            ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+            ->implode('');
 
-    $userRole = $authUser?->role?->role ?? '';
-    $isStaffOrAdmin = in_array($userRole, ['admin', 'petugas']);
-    $dashboardRoute = $userRole === 'petugas' ? route('petugas.dashboard') : route('admin.dashboard');
-    $isDashboardActive = $userRole === 'petugas'
-        ? request()->routeIs('petugas.dashboard')
-        : request()->routeIs('admin.dashboard');
+        $userRole = $authUser?->role?->role ?? '';
+        $isStaffOrAdmin = in_array($userRole, ['admin', 'petugas']);
+        $dashboardRoute = $userRole === 'petugas' ? route('petugas.dashboard') : route('admin.dashboard');
+        $isDashboardActive = $userRole === 'petugas'
+            ? request()->routeIs('petugas.dashboard')
+            : request()->routeIs('admin.dashboard');
 
-    $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
-    $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
+        $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
+        $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
     @endphp
 
     <div id="app-shell" class="app-shell min-h-screen flex">
@@ -138,7 +149,7 @@
 
                 <!-- Menu Sirkulasi (Accordion) -->
                 <div x-data="{ subOpen: {{ $isCirculationActive ? 'true' : 'false' }} }">
-                    <button @click="if(sidebarOpen) { subOpen = !subOpen }" title="Sirkulasi" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isCirculationActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
+                    <button type="button" @click="if(sidebarOpen) { subOpen = !subOpen }" title="Sirkulasi" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isCirculationActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 shrink-0 transition-transform duration-200 hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
@@ -158,7 +169,7 @@
 
                 <!-- Menu Master Data (Accordion) -->
                 <div x-data="{ subOpen: {{ $isMasterActive ? 'true' : 'false' }} }">
-                    <button @click="if(sidebarOpen) { subOpen = !subOpen }" title="Master Data" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isMasterActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
+                    <button type="button" @click="if(sidebarOpen) { subOpen = !subOpen }" title="Master Data" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isMasterActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 shrink-0 transition-transform duration-200 hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
@@ -221,7 +232,7 @@
                 <!-- Kiri Topbar: Tombol Toggle Sidebar & Judul Halaman -->
                 <div class="flex items-center gap-4 min-w-0 flex-1">
                     @if($isStaffOrAdmin)
-                    <button @click="sidebarOpen = !sidebarOpen" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition-all duration-200 focus:outline-none shrink-0 cursor-pointer hover:scale-105 active:scale-95" title="Toggle Sidebar">
+                    <button type="button" @click="sidebarOpen = !sidebarOpen" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-blue-600 transition-all duration-200 focus:outline-none shrink-0 cursor-pointer hover:scale-105 active:scale-95" title="Toggle Sidebar">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
@@ -235,10 +246,10 @@
                     @endisset
                 </div>
 
-                <!-- Kanan Topbar: Quick Access, Notifikasi, Settings & Status -->
+                <!-- Kanan Topbar: Header Actions, Quick Access, Notifikasi, Settings & Status -->
                 <div class="flex items-center gap-2.5 shrink-0">
                     @isset($headerActions)
-                    <div class="hidden sm:flex items-center gap-2 mr-1">
+                    <div class="flex items-center gap-2 mr-1">
                         {{ $headerActions }}
                     </div>
                     @endisset
@@ -254,6 +265,7 @@
                     <!-- ================= QUICK ACCESS DROPDOWN ================= -->
                     <div class="relative" x-data="{ quickAccessOpen: false }">
                         <button
+                            type="button"
                             @click="quickAccessOpen = !quickAccessOpen"
                             @click.outside="quickAccessOpen = false"
                             class="p-2.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-blue-600 transition-all duration-200 focus:outline-none shadow-xs hover:shadow-md hover:scale-105 active:scale-95 cursor-pointer"
@@ -341,6 +353,7 @@
                     <!-- ================= NOTIFIKASI INTERAKTIF ================= -->
                     <div class="relative" x-data="{ notifOpen: false }">
                         <button
+                            type="button"
                             @click="notifOpen = !notifOpen"
                             @click.outside="notifOpen = false"
                             class="relative p-2.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-blue-600 transition-all duration-200 focus:outline-none shadow-xs hover:shadow-md hover:scale-105 active:scale-95 cursor-pointer"

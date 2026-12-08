@@ -68,18 +68,19 @@
                 @endif
             </button>
 
-            <!-- Tombol Pop-up Pulihkan Akun -->
+            <!-- Tombol Pop-up Pulihkan Akun (Ikon Arsipkan - Tema Teal) -->
             <button
                 type="button"
                 onclick="window.dispatchEvent(new CustomEvent('open-restore-users-modal'))"
-                class="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-xs shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer"
+                title="Arsip / Pulihkan Akun"
+                aria-label="Arsip / Pulihkan Akun"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 p-2 text-white shadow-xs shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                 </svg>
-                <span>Pulihkan Akun</span>
                 @if($trashedTotal > 0)
-                    <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                         {{ $trashedTotal }}
                     </span>
                 @endif
@@ -87,8 +88,9 @@
         </div>
     </x-slot>
 
-    <!-- Pop-up Modal: Persetujuan Pendaftaran Member (Aksen Kuning) -->
+    <!-- Pop-up Modal: Persetujuan Pendaftaran Member -->
     <div
+        id="member-approval-modal"
         x-data="{
             open: false,
             showModal() {
@@ -103,6 +105,8 @@
             }
         }"
         @open-member-approval-modal.window="showModal()"
+        @close-member-approval-modal.window="closeModal()"
+        @click.self="closeModal()"
         @keydown.escape.window="if (open) closeModal()"
         x-show="open"
         x-cloak
@@ -112,22 +116,22 @@
         aria-modal="true"
         aria-labelledby="modal-persetujuan-member-title"
     >
-        <div class="w-full max-w-4xl my-auto rounded-2xl bg-white shadow-2xl border border-amber-300/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300"></div>
+        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
+            <div class="h-1.5 w-full shrink-0 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-amber-200/80 px-6 py-3.5 bg-amber-50/80">
+            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
                 <div class="flex items-start gap-3">
-                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 ring-1 ring-amber-300">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-200/80">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modal-persetujuan-member-title" class="text-base font-bold text-amber-950">
+                        <h3 id="modal-persetujuan-member-title" class="text-base font-bold text-slate-900">
                             Persetujuan Pendaftaran Member
                         </h3>
-                        <p class="text-xs text-amber-800/80 mt-0.5">
-                            Tinjau dan setujui atau tolak pendaftaran member baru yang menunggu persetujuan.
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Pendaftaran member baru yang menunggu tinjauan dan persetujuan
                         </p>
                     </div>
                 </div>
@@ -136,7 +140,7 @@
                     type="button"
                     @click="closeModal()"
                     aria-label="Tutup pop-up"
-                    class="rounded-xl p-1.5 text-amber-800/70 hover:bg-amber-200/70 hover:text-amber-950 transition cursor-pointer"
+                    class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -144,68 +148,78 @@
                 </button>
             </div>
 
-            <div class="p-5 sm:p-6 space-y-4">
-                <div class="overflow-x-auto rounded-xl border border-amber-200/90">
-                    <table class="min-w-full divide-y divide-amber-200/80 text-sm">
-                        <thead class="bg-amber-100/70 text-amber-950 uppercase text-xs">
-                            <tr>
-                                <th class="px-4 py-3 text-left">Nama</th>
-                                <th class="px-4 py-3 text-left">Email</th>
-                                <th class="px-4 py-3 text-left">No Telp / Alamat</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-amber-100 bg-white">
-                            @forelse($pendingList as $reg)
-                                <tr class="hover:bg-amber-50/60 transition-colors">
-                                    <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-900">{{ $reg->nama }}</td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ $reg->email }}</td>
-                                    <td class="px-4 py-3 text-slate-700">
-                                        {{ $reg->no_telp ?? '-' }} <br>
-                                        <span class="text-xs text-slate-500">{{ $reg->alamat }}</span>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-center text-sm font-medium space-x-2">
-                                        <form action="{{ route('admin.member.approve', $reg->id) }}" method="POST" class="inline">
-                                            @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 transition cursor-pointer">
-                                                Setujui
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('admin.member.reject', $reg->id) }}" method="POST" class="inline" onsubmit="return confirm('Yakin ingin menolak pendaftaran ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition cursor-pointer">
-                                                Tolak
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="px-4 py-8 text-center text-amber-900/70 bg-amber-50/30">
-                                        Tidak ada pendaftaran baru yang menunggu persetujuan.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-50/90 to-orange-50/70 border border-amber-200/70 px-4 py-2.5">
+                    <span class="text-xs font-semibold text-amber-950 flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                        Ringkasan Pendaftaran Menunggu
+                    </span>
+                    <span class="text-xs font-mono font-bold text-amber-800 bg-white/90 px-3 py-1 rounded-lg border border-amber-200/60">
+                        {{ $pendingList->count() }} Pendaftar
+                    </span>
                 </div>
 
-                <div class="pt-3 border-t border-amber-100 flex items-center justify-end">
-                    <button
-                        type="button"
-                        @click="closeModal()"
-                        class="px-4 py-2 text-xs font-semibold text-amber-950 bg-amber-100 border border-amber-300 hover:bg-amber-200/80 rounded-xl transition cursor-pointer"
-                    >
-                        Tutup
-                    </button>
-                </div>
+                @forelse($pendingList as $reg)
+                    <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm font-bold text-slate-900">{{ $reg->nama }}</span>
+                            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                                Menunggu Persetujuan
+                            </span>
+                        </div>
+
+                        <p class="text-slate-700">
+                            Email: <strong class="text-slate-900">{{ $reg->email }}</strong>
+                            @if ($reg->no_telp)
+                                <span class="font-mono text-slate-500">({{ $reg->no_telp }})</span>
+                            @endif
+                        </p>
+
+                        @if ($reg->alamat)
+                            <p class="text-slate-600">
+                                Alamat: <span class="font-medium text-slate-800">{{ $reg->alamat }}</span>
+                            </p>
+                        @endif
+
+                        <div class="pt-1 flex justify-end gap-2">
+                            <form action="{{ route('admin.member.approve', $reg->id) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer">
+                                    <span>Setujui</span>
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.member.reject', $reg->id) }}" method="POST" class="inline" onsubmit="return confirm('Yakin ingin menolak pendaftaran ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                                    <span>Tolak</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                        Tidak ada pendaftaran baru yang menunggu persetujuan.
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 bg-slate-50/50">
+                <span></span>
+                <button
+                    type="button"
+                    @click="closeModal()"
+                    class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+                >
+                    Tutup
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Pop-up Modal: Pulihkan Akun (Aksen Teal) -->
+    <!-- Pop-up Modal: Pulihkan Akun (Tema Teal Senada dengan Tombol Pulihkan) -->
     <div
+        id="restore-users-modal"
         x-data="{
             open: false,
             showModal() {
@@ -220,6 +234,8 @@
             }
         }"
         @open-restore-users-modal.window="showModal()"
+        @close-restore-users-modal.window="closeModal()"
+        @click.self="closeModal()"
         @keydown.escape.window="if (open) closeModal()"
         x-show="open"
         x-cloak
@@ -229,24 +245,24 @@
         aria-modal="true"
         aria-labelledby="modal-restore-users-title"
     >
-        <div class="w-full max-w-4xl my-auto rounded-2xl bg-white shadow-2xl border border-teal-300/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-teal-600 via-emerald-500 to-teal-300"></div>
+        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
+            <div class="h-1.5 w-full shrink-0 bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-teal-200/80 px-6 py-3.5 bg-teal-50/80">
+            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
                 <div class="flex items-start gap-3">
-                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700 ring-1 ring-teal-300">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 ring-1 ring-teal-200/80">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modal-restore-users-title" class="text-base font-bold text-teal-950">
-                            {{ $isAdmin ? 'Persetujuan Pemulihan Akun (Petugas & Member)' : 'Persetujuan Pemulihan Akun (Member)' }}
+                        <h3 id="modal-restore-users-title" class="text-base font-bold text-slate-900">
+                            {{ $isAdmin ? 'Arsip & Pemulihan Akun (Petugas & Member)' : 'Arsip & Pemulihan Akun (Member)' }}
                         </h3>
-                        <p class="text-xs text-teal-800/80 mt-0.5">
+                        <p class="text-xs text-slate-500 mt-0.5">
                             {{ $isAdmin
-                                ? 'Tinjau dan pulihkan akun petugas atau member yang telah dihapus (soft delete).'
-                                : 'Tinjau dan pulihkan akun member yang telah dihapus (soft delete).' }}
+                                ? 'Akun petugas atau member yang telah dihapus (soft delete) dan dapat dipulihkan'
+                                : 'Akun member yang telah dihapus (soft delete) dan dapat dipulihkan' }}
                         </p>
                     </div>
                 </div>
@@ -255,7 +271,7 @@
                     type="button"
                     @click="closeModal()"
                     aria-label="Tutup pop-up"
-                    class="rounded-xl p-1.5 text-teal-800/70 hover:bg-teal-200/70 hover:text-teal-950 transition cursor-pointer"
+                    class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -263,81 +279,113 @@
                 </button>
             </div>
 
-            <div class="p-5 sm:p-6 space-y-4">
-                <div class="overflow-x-auto rounded-xl border border-teal-200/90">
-                    <table class="min-w-full divide-y divide-teal-200/80 text-sm">
-                        <thead class="bg-teal-100/70 text-teal-950 uppercase text-xs">
-                            <tr>
-                                <th class="px-4 py-3 text-left">Nama</th>
-                                <th class="px-4 py-3 text-left">Email</th>
-                                <th class="px-4 py-3 text-left">Role & Dihapus</th>
-                                <th class="px-4 py-3 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-teal-100 bg-white">
-                            @forelse($trashedCollection as $trashed)
-                                @php
-                                    $trashedRole = strtolower($trashed->role->role ?? 'member');
-                                    $isTrashedMember = in_array($trashedRole, ['member', 'anggota'], true) || $trashed->member !== null;
-                                    $canRestore = ($isAdmin && $trashedRole === 'petugas') || $isTrashedMember;
-                                @endphp
-                                <tr class="hover:bg-teal-50/60 transition-colors">
-                                    <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-900">{{ $trashed->nama ?? '-' }}</td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ $trashed->email ?? '-' }}</td>
-                                    <td class="px-4 py-3 text-slate-700">
-                                        <span class="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-bold text-teal-900 uppercase">
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/70 px-4 py-2.5">
+                    <span class="text-xs font-semibold text-teal-950 flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-teal-600"></span>
+                        Ringkasan Akun Terarsip
+                    </span>
+                    <span class="text-xs font-mono font-bold text-teal-800 bg-white/90 px-3 py-1 rounded-lg border border-teal-200/60">
+                        {{ $trashedTotal }} Akun
+                    </span>
+                </div>
+
+                @forelse($trashedCollection as $trashed)
+                    @php
+                        $trashedRole = strtolower($trashed->role->role ?? 'member');
+                        $isTrashedMember = in_array($trashedRole, ['member', 'anggota'], true) || $trashed->member !== null;
+                        $canRestore = ($isAdmin && $trashedRole === 'petugas') || $isTrashedMember;
+                        $initials = collect(explode(' ', trim((string) ($trashed->nama ?? 'U'))))
+                            ->filter()
+                            ->take(2)
+                            ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
+                            ->join('') ?: 'U';
+                    @endphp
+                    <div class="rounded-2xl border border-teal-200/80 bg-teal-50/35 p-4 transition hover:bg-teal-50/60">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600/10 text-xs font-bold text-teal-800 ring-1 ring-teal-600/20">
+                                    {{ $initials }}
+                                </div>
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-bold text-slate-900 truncate">{{ $trashed->nama ?? '-' }}</span>
+                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $trashedRole === 'petugas' ? 'bg-indigo-100 text-indigo-800' : 'bg-teal-100 text-teal-800' }}">
                                             {{ $trashedRole }}
                                         </span>
-                                        <br>
-                                        <span class="text-xs text-slate-500">
-                                            {{ $trashed->deleted_at?->format('d M Y H:i') ?? '-' }}
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                                        <span class="inline-flex items-center gap-1 truncate">
+                                            <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                                            </svg>
+                                            <span class="truncate">{{ $trashed->email ?? '-' }}</span>
                                         </span>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-center text-sm font-medium">
-                                        @if ($canRestore)
-                                            <form action="{{ route('admin.users.restore', $trashed->id) }}"
-                                                  method="POST"
-                                                  class="inline form-restore-user"
-                                                  data-user-name="{{ $trashed->nama ?? 'akun ini' }}"
-                                                  data-user-role="{{ $trashedRole }}">
-                                                @csrf
-                                                <button type="submit" class="inline-flex items-center rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700 transition cursor-pointer">
-                                                    Pulihkan
-                                                </button>
-                                            </form>
-                                        @else
-                                            <span class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed">
-                                                Terkunci
+
+                                        @if ($trashed->member?->no_kartu_member)
+                                            <span class="inline-flex items-center gap-1 font-mono text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
+                                                {{ $trashed->member->no_kartu_member }}
                                             </span>
                                         @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="px-4 py-8 text-center text-teal-900/70 bg-teal-50/30">
-                                        {{ $isAdmin
-                                            ? 'Tidak ada akun petugas atau member yang terhapus.'
-                                            : 'Tidak ada akun member yang terhapus.' }}
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+
+                                    <p class="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
+                                        <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span>Diarsipkan: <strong class="font-semibold text-slate-700">{{ $trashed->deleted_at?->format('d/m/Y H:i') ?? '-' }}</strong></span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="flex sm:justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-teal-200/60">
+                                @if ($canRestore)
+                                    <form action="{{ route('admin.users.restore', $trashed->id) }}"
+                                          method="POST"
+                                          class="inline form-restore-user"
+                                          data-user-name="{{ $trashed->nama ?? 'akun ini' }}"
+                                          data-user-role="{{ $trashedRole }}">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer">
+                                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+                                            </svg>
+                                            <span>Pulihkan</span>
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="inline-flex items-center rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed">
+                                        Terkunci
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                        {{ $isAdmin
+                            ? 'Tidak ada akun petugas atau member yang terhapus.'
+                            : 'Tidak ada akun member yang terhapus.' }}
+                    </div>
+                @endforelse
 
                 @if ($trashedSource instanceof \Illuminate\Pagination\AbstractPaginator && $trashedSource->hasPages())
                     <div class="pt-1">{{ $trashedSource->links() }}</div>
                 @endif
+            </div>
 
-                <div class="pt-3 border-t border-teal-100 flex items-center justify-end">
-                    <button
-                        type="button"
-                        @click="closeModal()"
-                        class="px-4 py-2 text-xs font-semibold text-teal-950 bg-teal-100 border border-teal-300 hover:bg-teal-200/80 rounded-xl transition cursor-pointer"
-                    >
-                        Tutup
-                    </button>
-                </div>
+            <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 bg-slate-50/50">
+                <span class="text-[11px] text-slate-500">
+                    Akun yang dipulihkan akan langsung aktif kembali.
+                </span>
+                <button
+                    type="button"
+                    @click="closeModal()"
+                    class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+                >
+                    Tutup
+                </button>
             </div>
         </div>
     </div>
@@ -548,6 +596,11 @@
 
     <!-- SweetAlert2 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+    </style>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             @if (session('success'))
@@ -598,8 +651,10 @@
                     e.preventDefault();
                     const userName = form.dataset.userName || 'akun ini';
                     const userRole = form.dataset.userRole || 'user';
+                    const modalEl = document.getElementById('restore-users-modal');
 
                     Swal.fire({
+                        target: modalEl || document.body,
                         title: `Pulihkan Akun ${userName}?`,
                         text: `Akun dengan role (${userRole}) ini akan dikembalikan ke daftar aktif.`,
                         icon: 'question',
@@ -610,6 +665,7 @@
                         cancelButtonText: 'Batal'
                     }).then((result) => {
                         if (result.isConfirmed) {
+                            window.dispatchEvent(new CustomEvent('close-restore-users-modal'));
                             form.submit();
                         }
                     });
