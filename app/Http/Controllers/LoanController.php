@@ -106,34 +106,62 @@ class LoanController extends Controller
 
     public function finesIndex(Request $request): View
     {
+        $memberSearch = trim((string) $request->input('member', ''));
+        $showAll = $request->boolean('tampilkan_semua');
+        $statusFilter = trim((string) $request->input('status_pembayaran', ''));
+
         $query = Fine::query()
-            ->with(['returnDetail.loanDetail.loan.member.user', 'returnDetail.loanDetail.copy.book'])
+            ->with([
+                'returnDetail.loanDetail.loan.member.user',
+                'returnDetail.loanDetail.copy.book',
+            ])
             ->latest('id');
 
-        if ($request->filled('status_pembayaran')) {
-            $statusFilter = (string) $request->string('status_pembayaran');
+        // Pencarian berdasarkan nama member atau nomor kartu anggota.
+        if ($memberSearch !== '') {
+            $query->whereHas('returnDetail.loanDetail.loan.member', function ($memberQuery) use ($memberSearch): void {
+                $memberQuery->where('no_kartu_member', 'like', "%{$memberSearch}%")
+                    ->orWhereHas('user', function ($userQuery) use ($memberSearch): void {
+                        $userQuery->where('nama', 'like', "%{$memberSearch}%");
+                    });
+            });
+        }
+
+        // Filter status pembayaran.
+        if ($statusFilter !== '') {
             if (in_array($statusFilter, [self::FINE_STATUS_UNPAID, 'Belum Lunas'], true)) {
                 $query->whereIn('status_pembayaran', [self::FINE_STATUS_UNPAID, 'Belum Lunas']);
-            } else {
+            } elseif (in_array($statusFilter, [self::FINE_STATUS_PARTIAL, self::FINE_STATUS_PAID], true)) {
                 $query->where('status_pembayaran', $statusFilter);
             }
         }
 
-        if ($request->filled('search')) {
-            $search = (string) $request->string('search');
-            $query->where(function ($q) use ($search): void {
-                $q->where('jenis_denda', 'like', "%{$search}%")
-                    ->orWhereHas('returnDetail.loanDetail.loan', fn ($l) => $l->where('kode_transaksi', 'like', "%{$search}%")
-                        ->orWhereHas('member', fn ($m) => $m->where('no_kartu_member', 'like', "%{$search}%")
-                            ->orWhereHas('user', fn ($u) => $u->where('nama', 'like', "%{$search}%"))))
-                    ->orWhereHas('returnDetail.loanDetail.copy', fn ($c) => $c->where('kode_barcode', 'like', "%{$search}%")
-                        ->orWhereHas('book', fn ($b) => $b->where('judul', 'like', "%{$search}%")));
-            });
+        // Saat halaman pertama kali dibuka, daftar denda dikosongkan.
+        // Data baru ditampilkan setelah mencari member atau memilih Tampilkan Semua.
+        if ($memberSearch === '' && ! $showAll) {
+            $query->whereRaw('1 = 0');
         }
+
+        // Rekap mengikuti pencarian dan filter yang sedang aktif.
+        $totalDataDenda = (clone $query)->count();
+        $totalTagihan = (clone $query)->sum('jumlah_denda');
+        $totalPendapatan = (clone $query)->sum('jumlah_dibayar');
+        $sisaTagihan = max(0, (float) $totalTagihan - (float) $totalPendapatan);
+        $jumlahLunas = (clone $query)->where('status_pembayaran', self::FINE_STATUS_PAID)->count();
 
         $fines = $query->paginate(10)->withQueryString();
 
-        return view('fines.index', compact('fines'));
+        return view('fines.index', compact(
+            'fines',
+            'memberSearch',
+            'showAll',
+            'statusFilter',
+            'totalDataDenda',
+            'totalTagihan',
+            'totalPendapatan',
+            'sisaTagihan',
+            'jumlahLunas'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
