@@ -28,8 +28,91 @@
         ])->values();
     @endphp
 
+    <style>
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+
+        @keyframes downloadSoft {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(1.75px);
+            }
+        }
+
+        @keyframes trashSoftEbook {
+            0%, 82%, 100% {
+                transform: rotate(0deg);
+            }
+            87% {
+                transform: rotate(-4deg);
+            }
+            93% {
+                transform: rotate(4deg);
+            }
+        }
+
+        .anim-ebook-download {
+            animation: downloadSoft 3.2s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        .anim-ebook-delete {
+            animation: trashSoftEbook 4.6s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        tbody tr:nth-child(2) .anim-ebook-download,
+        tbody tr:nth-child(2) .anim-ebook-delete {
+            animation-delay: 0.35s;
+        }
+        tbody tr:nth-child(3) .anim-ebook-download,
+        tbody tr:nth-child(3) .anim-ebook-delete {
+            animation-delay: 0.7s;
+        }
+        tbody tr:nth-child(4) .anim-ebook-download,
+        tbody tr:nth-child(4) .anim-ebook-delete {
+            animation-delay: 1.05s;
+        }
+        tbody tr:nth-child(5) .anim-ebook-download,
+        tbody tr:nth-child(5) .anim-ebook-delete {
+            animation-delay: 1.4s;
+        }
+        tbody tr:nth-child(6) .anim-ebook-download,
+        tbody tr:nth-child(6) .anim-ebook-delete {
+            animation-delay: 1.75s;
+        }
+        tbody tr:nth-child(7) .anim-ebook-download,
+        tbody tr:nth-child(7) .anim-ebook-delete {
+            animation-delay: 2.1s;
+        }
+        tbody tr:nth-child(8) .anim-ebook-download,
+        tbody tr:nth-child(8) .anim-ebook-delete {
+            animation-delay: 2.45s;
+        }
+        tbody tr:nth-child(n+9) .anim-ebook-download,
+        tbody tr:nth-child(n+9) .anim-ebook-delete {
+            animation-delay: 2.8s;
+        }
+
+        .ebook-action-btn:hover .anim-ebook-download,
+        .ebook-action-btn:hover .anim-ebook-delete {
+            animation-duration: 0.9s;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .anim-ebook-download,
+            .anim-ebook-delete {
+                animation: none;
+            }
+        }
+    </style>
+
     <!-- Pop-up Modal: Unggah E-Book -->
     <div
+        id="upload-ebook-modal"
         x-data="{
             open: {{ $openUploadOnLoad ? 'true' : 'false' }},
             books: @js($booksPayload),
@@ -157,6 +240,7 @@
             }
         }"
         @open-upload-ebook-modal.window="showModal()"
+        @close-upload-ebook-modal.window="closeModal()"
         x-show="open"
         x-cloak
         style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.72);"
@@ -197,7 +281,7 @@
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('ebooks.store') }}" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-4">
+            <form id="uploadEbookForm" method="POST" action="{{ route('ebooks.store') }}" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-4">
                 @csrf
 
                 <!-- 1. Cari & Pilih Nama Buku -->
@@ -215,7 +299,7 @@
                         </button>
                     </div>
 
-                    <input type="hidden" name="id_buku" :value="selectedBookId" required />
+                    <input id="id_buku_input" type="hidden" name="id_buku" :value="selectedBookId" required />
 
                     <input
                         id="book_search_input"
@@ -323,7 +407,7 @@
                         ></span>
                     </div>
 
-                    <input type="hidden" name="format_file" :value="formatFile" required />
+                    <input id="format_file_input" type="hidden" name="format_file" :value="formatFile" required />
 
                     <select
                         id="format_file"
@@ -432,18 +516,36 @@
                                         <td class="px-4 py-3 text-slate-600">
                                             {{ number_format((float) $ebook->ukuran_file, 2) }} MB
                                         </td>
-                                        <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
-                                            <a href="{{ route('ebooks.download', $ebook) }}" class="text-indigo-600 hover:text-indigo-900 font-medium">
-                                                Unduh
-                                            </a>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <div class="inline-flex items-center justify-end gap-1.5">
+                                                <a href="{{ route('ebooks.download', $ebook) }}"
+                                                   title="Unduh E-Book"
+                                                   aria-label="Unduh E-Book"
+                                                   class="ebook-action-btn inline-flex items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200/80 p-2 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition">
+                                                    <svg class="anim-ebook-download h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                                    </svg>
+                                                </a>
 
-                                            <form id="delete-form-{{ $ebook->id }}" method="POST" action="{{ route('ebooks.destroy', $ebook) }}" class="inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="button" onclick="confirmDelete('{{ $ebook->id }}')" class="text-rose-600 hover:text-rose-800 font-medium cursor-pointer">
-                                                    Hapus
-                                                </button>
-                                            </form>
+                                                <form id="delete-form-{{ $ebook->id }}"
+                                                      method="POST"
+                                                      action="{{ route('ebooks.destroy', $ebook) }}"
+                                                      class="inline"
+                                                      data-ebook-title="{{ $ebook->book?->judul ?? 'e-book ini' }}"
+                                                      data-ebook-format="{{ strtoupper((string) $ebook->format_file) }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="button"
+                                                            title="Hapus E-Book"
+                                                            aria-label="Hapus E-Book"
+                                                            onclick="confirmDelete('{{ $ebook->id }}')"
+                                                            class="ebook-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                        <svg class="anim-ebook-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                        </svg>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
@@ -469,8 +571,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-        @if (session('success'))
-            document.addEventListener('DOMContentLoaded', function () {
+        document.addEventListener('DOMContentLoaded', function () {
+            @if (session('success'))
                 Swal.fire({
                     title: 'Berhasil!',
                     text: @js(session('success')),
@@ -478,13 +580,105 @@
                     confirmButtonColor: '#4f46e5',
                     confirmButtonText: 'OK'
                 });
-            });
-        @endif
+            @endif
+
+            @if (session('error'))
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: @js(session('error')),
+                    icon: 'error',
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Mengerti'
+                });
+            @endif
+
+            @if ($errors->any())
+                Swal.fire({
+                    title: 'Validasi Gagal',
+                    html: `<ul style="text-align:left;margin:0;padding-left:1.25rem;">@foreach ($errors->all() as $error)<li>{{ e($error) }}</li>@endforeach</ul>`,
+                    icon: 'error',
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Tutup'
+                });
+            @endif
+
+            const uploadForm = document.getElementById('uploadEbookForm');
+            if (uploadForm) {
+                uploadForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    const modalEl = document.getElementById('upload-ebook-modal');
+                    const bookId = (document.getElementById('id_buku_input')?.value || '').trim();
+                    const fileInput = document.getElementById('file_ebook');
+                    const file = fileInput?.files?.[0] || null;
+                    const formatVal = (document.getElementById('format_file_input')?.value || '').trim().toLowerCase();
+                    const allowed = ['pdf', 'epub', 'mobi'];
+
+                    if (!bookId) {
+                        Swal.fire({
+                            target: modalEl || document.body,
+                            icon: 'warning',
+                            title: 'Buku Belum Dipilih',
+                            text: 'Silakan cari dan pilih buku terlebih dahulu.',
+                            confirmButtonColor: '#4f46e5',
+                            confirmButtonText: 'Mengerti'
+                        });
+                        return;
+                    }
+
+                    if (!file) {
+                        Swal.fire({
+                            target: modalEl || document.body,
+                            icon: 'warning',
+                            title: 'File Belum Dipilih',
+                            text: 'Silakan pilih file e-book (.pdf, .epub, atau .mobi) terlebih dahulu.',
+                            confirmButtonColor: '#4f46e5',
+                            confirmButtonText: 'Mengerti'
+                        });
+                        return;
+                    }
+
+                    const parts = file.name.split('.');
+                    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+                    if (!allowed.includes(ext) || formatVal !== ext) {
+                        Swal.fire({
+                            target: modalEl || document.body,
+                            icon: 'error',
+                            title: 'Format File Tidak Cocok',
+                            text: 'Pastikan file berformat PDF, EPUB, atau MOBI dan sesuai dengan format terdeteksi.',
+                            confirmButtonColor: '#e11d48',
+                            confirmButtonText: 'Perbaiki'
+                        });
+                        return;
+                    }
+
+                    Swal.fire({
+                        target: modalEl || document.body,
+                        title: 'Unggah E-Book Ini?',
+                        html: `File <strong>${file.name}</strong> (${ext.toUpperCase()}) akan diunggah ke koleksi e-book.`,
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: '#4f46e5',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Unggah!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.dispatchEvent(new CustomEvent('close-upload-ebook-modal'));
+                            uploadForm.submit();
+                        }
+                    });
+                });
+            }
+        });
 
         function confirmDelete(id) {
+            const form = document.getElementById('delete-form-' + id);
+            const title = form?.dataset?.ebookTitle || 'e-book ini';
+            const fmt = form?.dataset?.ebookFormat ? ` (${form.dataset.ebookFormat})` : '';
+
             Swal.fire({
                 title: 'Apakah Anda yakin?',
-                text: "File e-book yang dihapus tidak dapat dikembalikan!",
+                html: `File e-book <strong>${title}</strong>${fmt} yang dihapus tidak dapat dikembalikan!`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#e11d48',
@@ -492,8 +686,8 @@
                 confirmButtonText: 'Ya, Hapus!',
                 cancelButtonText: 'Batal'
             }).then((result) => {
-                if (result.isConfirmed) {
-                    document.getElementById('delete-form-' + id).submit();
+                if (result.isConfirmed && form) {
+                    form.submit();
                 }
             });
         }

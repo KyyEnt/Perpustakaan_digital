@@ -86,9 +86,11 @@ class BookCopyController extends Controller
             'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Perawatan'])],
         ]);
 
+        $bookId = (int) $validated['id_buku'];
+
         try {
-            DB::transaction(function () use ($validated): void {
-                $book = Book::query()->lockForUpdate()->findOrFail((int) $validated['id_buku']);
+            DB::transaction(function () use ($validated, $bookId): void {
+                $book = Book::query()->lockForUpdate()->findOrFail($bookId);
                 $existingCopiesCount = BookCopy::query()->where('id_buku', $book->id)->count();
 
                 if ((int) $book->total_stok > 0 && $existingCopiesCount >= (int) $book->total_stok) {
@@ -101,15 +103,15 @@ class BookCopyController extends Controller
                 $this->syncBookStock((int) $book->id);
             });
         } catch (ValidationException $e) {
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($this->resolveRedirectBookId($request, $bookId))
                 ->withInput()
                 ->withErrors($e->errors())
                 ->with('center_notification_title', 'Batas Total Stok Tercapai')
                 ->with('center_notification', collect($e->errors())->flatten()->first());
         }
 
-        return redirect()->route('copies.index')->with('success', 'Data eksemplar buku berhasil ditambahkan.');
+        return $this->redirectToCopiesIndex($this->resolveRedirectBookId($request, $bookId))
+            ->with('success', 'Data eksemplar buku berhasil ditambahkan.');
     }
 
     public function bulkStore(Request $request): RedirectResponse
@@ -131,6 +133,7 @@ class BookCopyController extends Controller
         $quantity = (int) $validated['jumlah_stok'];
         $kondisi = (string) $validated['kondisi'];
         $status = (string) $validated['status'];
+        $redirectBookId = $this->resolveRedirectBookId($request, $bookId);
 
         $book = Book::query()->findOrFail($bookId);
 
@@ -170,8 +173,7 @@ class BookCopyController extends Controller
         if ($existingBarcodes !== []) {
             $sample = implode(', ', array_slice($existingBarcodes, 0, 5));
 
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($redirectBookId)
                 ->withInput()
                 ->with('center_notification_title', 'Barcode Bentrok')
                 ->with('center_notification', "Gagal generate karena beberapa barcode sudah ada di database: {$sample}.");
@@ -198,8 +200,7 @@ class BookCopyController extends Controller
         $firstCode = $barcodes[0];
         $lastCode = $barcodes[count($barcodes) - 1];
 
-        return redirect()
-            ->route('copies.index')
+        return $this->redirectToCopiesIndex($redirectBookId)
             ->with('success', "{$quantity} eksemplar buku \"{$book->judul}\" berhasil ditambahkan otomatis ({$firstCode} s.d. {$lastCode}).");
     }
 
@@ -215,6 +216,7 @@ class BookCopyController extends Controller
 
         $oldBookId = (int) $copy->id_buku;
         $newBookId = (int) $validated['id_buku'];
+        $redirectBookId = $this->resolveRedirectBookId($request, $newBookId);
 
         try {
             DB::transaction(function () use ($copy, $validated, $oldBookId, $newBookId): void {
@@ -226,18 +228,19 @@ class BookCopyController extends Controller
                 }
             });
         } catch (ValidationException $e) {
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($redirectBookId)
                 ->withInput()
                 ->withErrors($e->errors());
         }
 
-        return redirect()->route('copies.index')->with('success', 'Data eksemplar buku berhasil diperbarui.');
+        return $this->redirectToCopiesIndex($redirectBookId)
+            ->with('success', 'Data eksemplar buku berhasil diperbarui.');
     }
 
-    public function destroy(BookCopy $copy): RedirectResponse
+    public function destroy(Request $request, BookCopy $copy): RedirectResponse
     {
         $bookId = (int) $copy->id_buku;
+        $redirectBookId = $this->resolveRedirectBookId($request, $bookId);
 
         try {
             DB::transaction(function () use ($copy, $bookId): void {
@@ -245,13 +248,13 @@ class BookCopyController extends Controller
                 $this->syncBookStock($bookId);
             });
         } catch (QueryException) {
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($redirectBookId)
                 ->with('center_notification_title', 'Eksemplar Tidak Dapat Dihapus')
                 ->with('center_notification', "Eksemplar dengan kode barcode {$copy->kode_barcode} tidak dapat dihapus karena sudah tercatat pada riwayat transaksi peminjaman.");
         }
 
-        return redirect()->route('copies.index')->with('success', 'Data eksemplar buku berhasil dihapus.');
+        return $this->redirectToCopiesIndex($redirectBookId)
+            ->with('success', 'Data eksemplar buku berhasil dihapus.');
     }
 
     public function bulkDestroy(Request $request): RedirectResponse
@@ -289,20 +292,21 @@ class BookCopyController extends Controller
             $this->syncBookStock($bookId);
         }
 
+        $fallbackBookId = count($affectedBookIds) === 1 ? (int) reset($affectedBookIds) : null;
+        $redirectBookId = $this->resolveRedirectBookId($request, $fallbackBookId);
+
         if ($blockedBarcodes !== []) {
             $blockedList = implode(', ', $blockedBarcodes);
             $message = $deletedCount > 0
                 ? "{$deletedCount} eksemplar berhasil dihapus, tetapi barcode berikut tidak dapat dihapus karena sudah ada di riwayat transaksi: {$blockedList}."
                 : "Eksemplar dengan barcode ({$blockedList}) tidak dapat dihapus karena sudah tercatat pada riwayat transaksi peminjaman.";
 
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($redirectBookId)
                 ->with('center_notification_title', 'Sebagian / Seluruh Eksemplar Tidak Dapat Dihapus')
                 ->with('center_notification', $message);
         }
 
-        return redirect()
-            ->route('copies.index')
+        return $this->redirectToCopiesIndex($redirectBookId)
             ->with('success', "{$deletedCount} data eksemplar buku berhasil dihapus secara massal.");
     }
 
@@ -321,6 +325,7 @@ class BookCopyController extends Controller
         $requestedCount = (int) $validated['delete_count'];
         $deletedCount = 0;
         $blockedCount = 0;
+        $redirectBookId = $this->resolveRedirectBookId($request, $bookId);
 
         $book = Book::query()->findOrFail($bookId);
 
@@ -353,15 +358,40 @@ class BookCopyController extends Controller
                 $message .= " Sisa {$shortfall} tidak terhapus karena jumlah eksemplar buku sudah habis.";
             }
 
-            return redirect()
-                ->route('copies.index')
+            return $this->redirectToCopiesIndex($redirectBookId)
                 ->with('center_notification_title', 'Penghapusan Sebagian Selesai')
                 ->with('center_notification', $message);
         }
 
-        return redirect()
-            ->route('copies.index')
+        return $this->redirectToCopiesIndex($redirectBookId)
             ->with('success', "{$deletedCount} eksemplar buku \"{$book->judul}\" berhasil dipilih dan dihapus otomatis.");
+    }
+
+    private function resolveRedirectBookId(Request $request, ?int $defaultBookId = null): ?int
+    {
+        if ($request->filled('book_id')) {
+            return (int) $request->input('book_id');
+        }
+
+        $referer = (string) $request->headers->get('referer', '');
+        if ($referer !== '') {
+            $queryString = parse_url($referer, PHP_URL_QUERY);
+            if (is_string($queryString) && $queryString !== '') {
+                parse_str($queryString, $params);
+                if (! empty($params['book_id']) && is_numeric($params['book_id'])) {
+                    return (int) $params['book_id'];
+                }
+            }
+        }
+
+        return $defaultBookId;
+    }
+
+    private function redirectToCopiesIndex(?int $bookId): RedirectResponse
+    {
+        return $bookId
+            ? redirect()->route('copies.index', ['book_id' => $bookId])
+            : redirect()->route('copies.index');
     }
 
     private function syncBookStock(int $bookId): void

@@ -7,7 +7,6 @@
     $routeTitle = match (true) {
         request()->routeIs('admin.dashboard', 'petugas.dashboard', 'member.dashboard', 'dashboard') => 'Dashboard',
         request()->routeIs('books.*', 'member.books.*') => 'Katalog Buku',
-        request()->routeIs('copies.*') => 'Eksemplar',
         request()->routeIs('ebooks.*') => 'E-Book',
         request()->routeIs('loans.*') => 'Peminjaman',
         request()->routeIs('returns.*') => 'Pengembalian',
@@ -91,7 +90,20 @@
 </head>
 
 <body class="font-sans antialiased bg-slate-100 text-slate-800 selection:bg-blue-600 selection:text-white overflow-x-hidden"
-    x-data="{ sidebarOpen: true, mobileOpen: false }">
+    x-data="{
+        sidebarOpen: true,
+        mobileOpen: false,
+        isFullscreen: !!document.fullscreenElement,
+        toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        }
+    }"
+    @fullscreenchange.window="isFullscreen = !!document.fullscreenElement"
+    @turbo:load.window="isFullscreen = !!document.fullscreenElement">
 
     @php
         $authUser = Auth::user();
@@ -155,17 +167,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                     </svg>
                     <span class="transition-opacity duration-300 whitespace-nowrap" :class="sidebarOpen ? 'opacity-100' : 'opacity-0 hidden'">Katalog Buku</span>
-                </a>
-
-                <!-- Eksemplar -->
-                <a href="{{ route('copies.index') }}" title="Eksemplar" class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ request()->routeIs('copies.*') ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/30' : 'hover:bg-slate-800/80 hover:text-white text-slate-400 hover:translate-x-1' }}">
-                    @if(request()->routeIs('copies.*'))
-                    <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full"></span>
-                    @endif
-                    <svg class="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                    </svg>
-                    <span class="transition-opacity duration-300 whitespace-nowrap" :class="sidebarOpen ? 'opacity-100' : 'opacity-0 hidden'">Eksemplar</span>
                 </a>
 
                 <!-- E-Book -->
@@ -243,7 +244,7 @@
                         <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">{{ $userRole }}</p>
                     </div>
                 </div>
-                <form method="POST" action="{{ route('logout') }}" :class="sidebarOpen ? 'block' : 'hidden'">
+                <form method="POST" action="{{ route('logout') }}" data-turbo="false" :class="sidebarOpen ? 'block' : 'hidden'">
                     @csrf
                     <button type="submit" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white transition-all duration-200 shadow-sm hover:shadow-rose-600/30 hover:scale-105 cursor-pointer" title="Log Out">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -278,7 +279,7 @@
                     @endisset
                 </div>
 
-                <!-- Kanan Topbar: Header Actions, Quick Access, Notifikasi, Settings & Status -->
+                <!-- Kanan Topbar: Header Actions, Quick Access, Notifikasi, Fullscreen, Settings & Status -->
                 <div class="flex items-center gap-2.5 shrink-0">
                     @isset($headerActions)
                     <div class="flex items-center gap-2 mr-1">
@@ -341,13 +342,13 @@
                                     <span class="text-[11px] font-semibold text-slate-700 group-hover:text-emerald-600 truncate w-full">Katalog</span>
                                 </a>
 
-                                <a href="{{ route('copies.index') }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-cyan-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
+                                <a href="{{ route('ebooks.index') }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-cyan-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
                                     <div class="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-600 group-hover:bg-cyan-600 group-hover:text-white transition-all duration-200 flex items-center justify-center shadow-xs">
                                         <svg class="w-5 h-5 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
                                         </svg>
                                     </div>
-                                    <span class="text-[11px] font-semibold text-slate-700 group-hover:text-cyan-600 truncate w-full">Eksemplar</span>
+                                    <span class="text-[11px] font-semibold text-slate-700 group-hover:text-cyan-600 truncate w-full">E-Book</span>
                                 </a>
 
                                 @if($userRole === 'admin' || $userRole === 'petugas')
@@ -438,6 +439,20 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- ================= TOMBOL FULLSCREEN ================= -->
+                    <button
+                        type="button"
+                        @click="toggleFullscreen()"
+                        :title="isFullscreen ? 'Keluar Mode Layar Penuh' : 'Mode Layar Penuh (Fullscreen)'"
+                        class="p-2.5 rounded-xl border border-slate-200/80 bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 transition-all duration-200 focus:outline-none shadow-xs hover:shadow-md hover:scale-105 active:scale-95 cursor-pointer">
+                        <svg x-show="!isFullscreen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                        <svg x-show="isFullscreen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+                        </svg>
+                    </button>
 
                     <!-- ================= TOMBOL SETTINGS / PENGATURAN AKUN ================= -->
                     <a

@@ -35,6 +35,82 @@
         .swal2-container {
             z-index: 100000 !important;
         }
+
+        @keyframes penSoftRack {
+            0%, 100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+            50% {
+                transform: translate(0.75px, -0.75px) rotate(-3deg);
+            }
+        }
+
+        @keyframes trashSoftRack {
+            0%, 82%, 100% {
+                transform: rotate(0deg);
+            }
+            87% {
+                transform: rotate(-4deg);
+            }
+            93% {
+                transform: rotate(4deg);
+            }
+        }
+
+        .anim-rack-edit {
+            animation: penSoftRack 3.2s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        .anim-rack-delete {
+            animation: trashSoftRack 4.6s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        tbody tr:nth-child(2) .anim-rack-edit,
+        tbody tr:nth-child(2) .anim-rack-delete {
+            animation-delay: 0.35s;
+        }
+        tbody tr:nth-child(3) .anim-rack-edit,
+        tbody tr:nth-child(3) .anim-rack-delete {
+            animation-delay: 0.7s;
+        }
+        tbody tr:nth-child(4) .anim-rack-edit,
+        tbody tr:nth-child(4) .anim-rack-delete {
+            animation-delay: 1.05s;
+        }
+        tbody tr:nth-child(5) .anim-rack-edit,
+        tbody tr:nth-child(5) .anim-rack-delete {
+            animation-delay: 1.4s;
+        }
+        tbody tr:nth-child(6) .anim-rack-edit,
+        tbody tr:nth-child(6) .anim-rack-delete {
+            animation-delay: 1.75s;
+        }
+        tbody tr:nth-child(7) .anim-rack-edit,
+        tbody tr:nth-child(7) .anim-rack-delete {
+            animation-delay: 2.1s;
+        }
+        tbody tr:nth-child(8) .anim-rack-edit,
+        tbody tr:nth-child(8) .anim-rack-delete {
+            animation-delay: 2.45s;
+        }
+        tbody tr:nth-child(n+9) .anim-rack-edit,
+        tbody tr:nth-child(n+9) .anim-rack-delete {
+            animation-delay: 2.8s;
+        }
+
+        .rack-action-btn:hover .anim-rack-edit,
+        .rack-action-btn:hover .anim-rack-delete {
+            animation-duration: 0.9s;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .anim-rack-edit,
+            .anim-rack-delete {
+                animation: none;
+            }
+        }
     </style>
 
     <div class="py-8">
@@ -46,83 +122,99 @@
                 </div>
             @endif
 
-            <!-- Pencarian & Tabel -->
             <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
                 <div class="p-6 space-y-4">
-                    <form method="GET" action="{{ route('racks.index') }}" class="flex gap-2">
+                    <form id="form-search-rack" method="GET" action="{{ route('racks.index') }}" class="flex gap-2">
                         <x-text-input
+                            id="input-search-rack"
                             type="text"
                             name="search"
                             value="{{ request('search') }}"
                             placeholder="Cari kode, nama, atau lokasi rak..."
                             class="w-full sm:w-80 rounded-xl"
+                            autocomplete="off"
                         />
-                        <x-secondary-button type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-rack" type="submit" class="rounded-xl">Cari</x-secondary-button>
                     </form>
 
-                    <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                        <table class="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-                                <tr>
-                                    <th class="px-4 py-3 text-left w-14">#</th>
-                                    <th class="px-4 py-3 text-left">Kode Rak</th>
-                                    <th class="px-4 py-3 text-left">Nama Rak</th>
-                                    <th class="px-4 py-3 text-left">Deskripsi Lokasi</th>
-                                    <th class="px-4 py-3 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200 bg-white">
-                                @if ($racks->count() > 0)
-                                    @foreach ($racks as $index => $rack)
-                                        <tr class="hover:bg-slate-50/70 transition-colors align-top">
-                                            <td class="px-4 py-3 text-gray-500">{{ $racks->firstItem() + $index }}</td>
-                                            <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">{{ $rack->kode_rak }}</td>
-                                            <td class="px-4 py-3 font-medium text-slate-900">{{ $rack->nama_rak }}</td>
-                                            <td class="px-4 py-3 text-slate-600 whitespace-normal break-words max-w-md leading-relaxed">{{ $rack->deskripsi_lokasi ?: '-' }}</td>
-                                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn-open-edit-rack inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
-                                                    data-id="{{ $rack->id }}"
-                                                    data-action="{{ route('racks.update', $rack) }}"
-                                                    data-kode="{{ $rack->kode_rak }}"
-                                                    data-nama="{{ $rack->nama_rak }}"
-                                                    data-lokasi="{{ $rack->deskripsi_lokasi }}"
-                                                >
-                                                    Edit
-                                                </button>
+                    <div id="table-wrapper-rack" class="space-y-4">
+                        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left w-14">#</th>
+                                        <th class="px-4 py-3 text-left">Kode Rak</th>
+                                        <th class="px-4 py-3 text-left">Nama Rak</th>
+                                        <th class="px-4 py-3 text-left">Deskripsi Lokasi</th>
+                                        <th class="px-4 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-rack" class="divide-y divide-gray-200 bg-white">
+                                    @if ($racks->count() > 0)
+                                        @foreach ($racks as $index => $rack)
+                                            <tr class="hover:bg-slate-50/70 transition-colors align-top">
+                                                <td class="px-4 py-3 text-gray-500">{{ $racks->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">{{ $rack->kode_rak }}</td>
+                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $rack->nama_rak }}</td>
+                                                <td class="px-4 py-3 text-slate-600 whitespace-normal break-words max-w-md leading-relaxed">{{ $rack->deskripsi_lokasi ?: '-' }}</td>
+                                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            title="Edit"
+                                                            aria-label="Edit"
+                                                            class="rack-action-btn btn-open-edit-rack inline-flex items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200/80 p-2 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition cursor-pointer"
+                                                            data-id="{{ $rack->id }}"
+                                                            data-action="{{ route('racks.update', $rack) }}"
+                                                            data-kode="{{ $rack->kode_rak }}"
+                                                            data-nama="{{ $rack->nama_rak }}"
+                                                            data-lokasi="{{ $rack->deskripsi_lokasi }}"
+                                                        >
+                                                            <svg class="anim-rack-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                                            </svg>
+                                                        </button>
 
-                                                <form method="POST"
-                                                      action="{{ route('racks.destroy', $rack) }}"
-                                                      class="inline form-delete-rack"
-                                                      data-rack-name="{{ $rack->nama_rak }} ({{ $rack->kode_rak }})">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                                                        Hapus
-                                                    </button>
-                                                </form>
+                                                        <form method="POST"
+                                                              action="{{ route('racks.destroy', $rack) }}"
+                                                              class="inline form-delete-rack"
+                                                              data-rack-name="{{ $rack->nama_rak }} ({{ $rack->kode_rak }})">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit"
+                                                                    title="Hapus"
+                                                                    aria-label="Hapus"
+                                                                    class="rack-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                <svg class="anim-rack-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                                </svg>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    @else
+                                        <tr>
+                                            <td colspan="5" class="px-4 py-6 text-center text-gray-500">
+                                                Belum ada data rak buku.
                                             </td>
                                         </tr>
-                                    @endforeach
-                                @else
-                                    <tr>
-                                        <td colspan="5" class="px-4 py-6 text-center text-gray-500">
-                                            Belum ada data rak buku.
-                                        </td>
-                                    </tr>
-                                @endif
-                            </tbody>
-                        </table>
-                    </div>
-
-                    @if ($racks->hasPages())
-                        <div class="pt-2">
-                            {{ $racks->links() }}
+                                    @endif
+                                </tbody>
+                            </table>
                         </div>
-                    @endif
+
+                        <div id="pagination-rack">
+                            @if ($racks->hasPages())
+                                <div class="pt-2">
+                                    {{ $racks->links() }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -169,7 +261,7 @@
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('racks.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-rack" method="POST" action="{{ route('racks.store') }}" class="p-5 sm:p-6 space-y-4">
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
@@ -368,129 +460,295 @@
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const createModal = document.getElementById('modal-create-rack');
-            const editModal = document.getElementById('modal-edit-rack');
-            const createKodeInput = document.getElementById('create-kode-rak');
-            const editForm = document.getElementById('form-edit-rack');
-            const editIdInput = document.getElementById('edit-rack-id');
-            const editActionInput = document.getElementById('edit-rack-action');
-            const editKodeInput = document.getElementById('edit-kode-rak');
-            const editNamaInput = document.getElementById('edit-nama-rak');
-            const editLokasiInput = document.getElementById('edit-deskripsi-lokasi');
+        (function () {
+            if (window.__rackPageInitialized) return;
+            window.__rackPageInitialized = true;
 
-            function syncBodyScroll() {
-                const isCreateVisible = createModal && createModal.style.display !== 'none';
-                const isEditVisible = editModal && editModal.style.display !== 'none';
-                const locked = isCreateVisible || isEditVisible;
-                document.documentElement.style.overflow = locked ? 'hidden' : '';
-                document.body.style.overflow = locked ? 'hidden' : '';
+            function confirmFormSubmit(form, options) {
+                if (typeof Swal === 'undefined') {
+                    if (confirm(options.fallbackText)) form.submit();
+                    return;
+                }
+
+                Swal.fire({
+                    title: options.title,
+                    text: options.text,
+                    icon: options.icon || 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: options.confirmColor || '#4f46e5',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: options.confirmText || 'Ya, Lanjutkan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit();
+                    }
+                });
             }
 
-            function openCreateModal() {
-                if (!createModal) return;
-                createModal.style.display = 'flex';
+            function cleanupBeforeCache() {
+                clearTimeout(window.__rackSearchTimer);
+                if (window.__rackSearchController) {
+                    window.__rackSearchController.abort();
+                }
+                const createModal = document.getElementById('modal-create-rack');
+                const editModal = document.getElementById('modal-edit-rack');
+                if (createModal) createModal.style.display = 'none';
+                if (editModal) editModal.style.display = 'none';
+                document.documentElement.style.overflow = '';
+                document.body.style.overflow = '';
+
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
+                    Swal.close();
+                }
+            }
+
+            function initRackPage() {
+                const createModal = document.getElementById('modal-create-rack');
+                const editModal = document.getElementById('modal-edit-rack');
+                if (!createModal && !editModal) return;
+
+                const createKodeInput = document.getElementById('create-kode-rak');
+                const createForm = document.getElementById('form-create-rack');
+                const editForm = document.getElementById('form-edit-rack');
+                const editIdInput = document.getElementById('edit-rack-id');
+                const editActionInput = document.getElementById('edit-rack-action');
+                const editKodeInput = document.getElementById('edit-kode-rak');
+                const editNamaInput = document.getElementById('edit-nama-rak');
+                const editLokasiInput = document.getElementById('edit-deskripsi-lokasi');
+                const searchForm = document.getElementById('form-search-rack');
+                const searchInput = document.getElementById('input-search-rack');
+
+                function syncBodyScroll() {
+                    const isCreateVisible = createModal && createModal.style.display !== 'none';
+                    const isEditVisible = editModal && editModal.style.display !== 'none';
+                    const locked = isCreateVisible || isEditVisible;
+                    document.documentElement.style.overflow = locked ? 'hidden' : '';
+                    document.body.style.overflow = locked ? 'hidden' : '';
+                }
+
+                function openCreateModal() {
+                    if (!createModal) return;
+                    createModal.style.display = 'flex';
+                    syncBodyScroll();
+                    if (createKodeInput) setTimeout(() => createKodeInput.focus(), 50);
+                }
+
+                function closeCreateModal() {
+                    if (!createModal) return;
+                    createModal.style.display = 'none';
+                    syncBodyScroll();
+                }
+
+                function openEditModal(btn) {
+                    if (!editModal || !btn) return;
+                    const id = btn.dataset.id || '';
+                    const action = btn.dataset.action || '';
+                    const kode = btn.dataset.kode || '';
+                    const nama = btn.dataset.nama || '';
+                    const lokasi = btn.dataset.lokasi || '';
+
+                    if (editForm && action) editForm.action = action;
+                    if (editIdInput) editIdInput.value = id;
+                    if (editActionInput) editActionInput.value = action;
+                    if (editKodeInput) editKodeInput.value = kode;
+                    if (editNamaInput) editNamaInput.value = nama;
+                    if (editLokasiInput) editLokasiInput.value = lokasi;
+
+                    editModal.style.display = 'flex';
+                    syncBodyScroll();
+                    if (editKodeInput) setTimeout(() => editKodeInput.focus(), 50);
+                }
+
+                function closeEditModal() {
+                    if (!editModal) return;
+                    editModal.style.display = 'none';
+                    syncBodyScroll();
+                }
+
+                function bindRowActions() {
+                    document.querySelectorAll('.btn-open-edit-rack').forEach((btn) => {
+                        if (btn.dataset.bound) return;
+                        btn.dataset.bound = '1';
+                        btn.addEventListener('click', () => openEditModal(btn));
+                    });
+
+                    document.querySelectorAll('.form-delete-rack').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const rackName = form.dataset.rackName || 'rak ini';
+                            confirmFormSubmit(form, {
+                                title: `Hapus ${rackName}?`,
+                                text: 'Data rak buku ini akan dihapus.',
+                                icon: 'warning',
+                                confirmColor: '#e11d48',
+                                confirmText: 'Ya, Hapus!',
+                                fallbackText: `Hapus ${rackName}?`
+                            });
+                        });
+                    });
+                }
+
+                async function performLiveSearch() {
+                    if (!searchForm || !searchInput) return;
+
+                    if (window.__rackSearchController) {
+                        window.__rackSearchController.abort();
+                    }
+                    window.__rackSearchController = new AbortController();
+
+                    const url = new URL(searchForm.action, window.location.origin);
+                    const keyword = searchInput.value.trim();
+                    if (keyword) {
+                        url.searchParams.set('search', keyword);
+                    } else {
+                        url.searchParams.delete('search');
+                    }
+
+                    window.history.replaceState({}, '', url.toString());
+
+                    try {
+                        const response = await fetch(url.toString(), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: window.__rackSearchController.signal
+                        });
+                        if (!response.ok) return;
+
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const newTbody = doc.getElementById('tbody-rack');
+                        const currentTbody = document.getElementById('tbody-rack');
+                        const newPagination = doc.getElementById('pagination-rack');
+                        const currentPagination = document.getElementById('pagination-rack');
+
+                        if (newTbody && currentTbody) {
+                            currentTbody.innerHTML = newTbody.innerHTML;
+                        }
+                        if (newPagination && currentPagination) {
+                            currentPagination.innerHTML = newPagination.innerHTML;
+                        }
+                        bindRowActions();
+                    } catch (err) {
+                        if (err.name !== 'AbortError') console.error(err);
+                    }
+                }
+
+                if (searchForm && !searchForm.dataset.searchBound) {
+                    searchForm.dataset.searchBound = '1';
+                    searchForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        clearTimeout(window.__rackSearchTimer);
+                        performLiveSearch();
+                    });
+                }
+
+                if (searchInput && !searchInput.dataset.searchBound) {
+                    searchInput.dataset.searchBound = '1';
+                    searchInput.addEventListener('input', function () {
+                        clearTimeout(window.__rackSearchTimer);
+                        window.__rackSearchTimer = setTimeout(() => {
+                            performLiveSearch();
+                        }, 250);
+                    });
+                }
+
+                const openCreateBtn = document.getElementById('btn-open-create-rack');
+                if (openCreateBtn && !openCreateBtn.dataset.bound) {
+                    openCreateBtn.dataset.bound = '1';
+                    openCreateBtn.addEventListener('click', openCreateModal);
+                }
+
+                ['btn-close-create-rack-x', 'btn-close-create-rack-cancel'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && !el.dataset.bound) {
+                        el.dataset.bound = '1';
+                        el.addEventListener('click', closeCreateModal);
+                    }
+                });
+
+                if (createModal && !createModal.dataset.boundBackdrop) {
+                    createModal.dataset.boundBackdrop = '1';
+                    createModal.addEventListener('click', (e) => {
+                        if (e.target === createModal) closeCreateModal();
+                    });
+                }
+
+                if (createForm && !createForm.dataset.bound) {
+                    createForm.dataset.bound = '1';
+                    createForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        confirmFormSubmit(createForm, {
+                            title: 'Simpan data rak?',
+                            text: 'Pastikan kode dan nama rak sudah benar.',
+                            icon: 'question',
+                            confirmColor: '#4f46e5',
+                            confirmText: 'Ya, Simpan',
+                            fallbackText: 'Simpan data rak ini?'
+                        });
+                    });
+                }
+
+                ['btn-close-edit-rack-x', 'btn-close-edit-rack-cancel'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && !el.dataset.bound) {
+                        el.dataset.bound = '1';
+                        el.addEventListener('click', closeEditModal);
+                    }
+                });
+
+                if (editModal && !editModal.dataset.boundBackdrop) {
+                    editModal.dataset.boundBackdrop = '1';
+                    editModal.addEventListener('click', (e) => {
+                        if (e.target === editModal) closeEditModal();
+                    });
+                }
+
+                if (editForm && !editForm.dataset.bound) {
+                    editForm.dataset.bound = '1';
+                    editForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        confirmFormSubmit(editForm, {
+                            title: 'Simpan perubahan rak?',
+                            text: 'Perubahan data rak buku akan disimpan.',
+                            icon: 'question',
+                            confirmColor: '#4f46e5',
+                            confirmText: 'Ya, Simpan',
+                            fallbackText: 'Simpan perubahan rak ini?'
+                        });
+                    });
+                }
+
+                bindRowActions();
                 syncBodyScroll();
-                if (createKodeInput) setTimeout(() => createKodeInput.focus(), 50);
+
+                const flashSuccess = @json($successMessage);
+                if (flashSuccess && typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: flashSuccess,
+                        icon: 'success',
+                        confirmButtonColor: '#4f46e5',
+                        confirmButtonText: 'OK'
+                    });
+                }
             }
-
-            function closeCreateModal() {
-                if (!createModal) return;
-                createModal.style.display = 'none';
-                syncBodyScroll();
-            }
-
-            function openEditModal(btn) {
-                if (!editModal || !btn) return;
-                const id = btn.dataset.id || '';
-                const action = btn.dataset.action || '';
-                const kode = btn.dataset.kode || '';
-                const nama = btn.dataset.nama || '';
-                const lokasi = btn.dataset.lokasi || '';
-
-                if (editForm && action) editForm.action = action;
-                if (editIdInput) editIdInput.value = id;
-                if (editActionInput) editActionInput.value = action;
-                if (editKodeInput) editKodeInput.value = kode;
-                if (editNamaInput) editNamaInput.value = nama;
-                if (editLokasiInput) editLokasiInput.value = lokasi;
-
-                editModal.style.display = 'flex';
-                syncBodyScroll();
-                if (editKodeInput) setTimeout(() => editKodeInput.focus(), 50);
-            }
-
-            function closeEditModal() {
-                if (!editModal) return;
-                editModal.style.display = 'none';
-                syncBodyScroll();
-            }
-
-            document.getElementById('btn-open-create-rack')?.addEventListener('click', openCreateModal);
-            document.getElementById('btn-close-create-rack-x')?.addEventListener('click', closeCreateModal);
-            document.getElementById('btn-close-create-rack-cancel')?.addEventListener('click', closeCreateModal);
-
-            createModal?.addEventListener('click', (e) => {
-                if (e.target === createModal) closeCreateModal();
-            });
-
-            document.querySelectorAll('.btn-open-edit-rack').forEach((btn) => {
-                btn.addEventListener('click', () => openEditModal(btn));
-            });
-
-            document.getElementById('btn-close-edit-rack-x')?.addEventListener('click', closeEditModal);
-            document.getElementById('btn-close-edit-rack-cancel')?.addEventListener('click', closeEditModal);
-
-            editModal?.addEventListener('click', (e) => {
-                if (e.target === editModal) closeEditModal();
-            });
 
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
-                    closeCreateModal();
-                    closeEditModal();
+                    const createModal = document.getElementById('modal-create-rack');
+                    const editModal = document.getElementById('modal-edit-rack');
+                    if (createModal) createModal.style.display = 'none';
+                    if (editModal) editModal.style.display = 'none';
+                    document.documentElement.style.overflow = '';
+                    document.body.style.overflow = '';
                 }
             });
 
-            syncBodyScroll();
-
-            const flashSuccess = {!! json_encode($successMessage) !!};
-            if (flashSuccess && typeof Swal !== 'undefined') {
-                Swal.fire({
-                    title: 'Berhasil!',
-                    text: flashSuccess,
-                    icon: 'success',
-                    confirmButtonColor: '#4f46e5',
-                    confirmButtonText: 'OK'
-                });
-            }
-
-            document.querySelectorAll('.form-delete-rack').forEach((form) => {
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    const rackName = form.dataset.rackName || 'rak ini';
-
-                    if (typeof Swal === 'undefined') {
-                        if (confirm(`Hapus ${rackName}?`)) form.submit();
-                        return;
-                    }
-
-                    Swal.fire({
-                        title: `Hapus ${rackName}?`,
-                        text: 'Data rak buku ini akan dihapus.',
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#e11d48',
-                        cancelButtonColor: '#64748b',
-                        confirmButtonText: 'Ya, Hapus!',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            form.submit();
-                        }
-                    });
-                });
-            });
-        });
+            document.addEventListener('turbo:load', initRackPage);
+            document.addEventListener('DOMContentLoaded', initRackPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
     </script>
 </x-app-layout>

@@ -94,8 +94,9 @@ class AdminUserController extends Controller
             ->paginate(10, ['*'], 'trashed_page')
             ->withQueryString();
 
-        // Ambil jumlah total pendaftaran yang sedang menunggu persetujuan
-        $pendingCount = MemberRegistration::count();
+        // Ambil daftar dan jumlah total pendaftaran yang sedang menunggu persetujuan
+        $registrations = MemberRegistration::latest()->get();
+        $pendingCount = $registrations->count();
 
         return view('admin.users.index', compact(
             'tab',
@@ -103,7 +104,8 @@ class AdminUserController extends Controller
             'staffUsers',
             'memberUsers',
             'trashedUsers',
-            'pendingCount'
+            'pendingCount',
+            'registrations'
         ));
     }
 
@@ -141,7 +143,7 @@ class AdminUserController extends Controller
 
     public function edit(Request $request, User $user): View
     {
-        $user->load(['role', 'member']);
+        $user->load(['role', 'member' => fn ($q) => $q->withTrashed()]);
 
         $isMemberView = $request->string('type')->toString() === 'member'
             || $user->hasRole('member')
@@ -163,7 +165,7 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $user->load(['role', 'member']);
+        $user->load(['role', 'member' => fn ($q) => $q->withTrashed()]);
 
         $isMember = $request->boolean('is_member')
             || $user->hasRole('member')
@@ -203,16 +205,23 @@ class AdminUserController extends Controller
 
                 $user->update($userPayload);
 
-                Member::query()->updateOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'no_kartu_member' => $validated['no_kartu_member'],
-                        'limit_pinjam_buku' => (int) $validated['limit_pinjam_buku'],
-                        'jenis_kelamin' => $validated['jenis_kelamin'],
-                        'no_telp' => $validated['no_telp'] ?? null,
-                        'alamat' => $validated['alamat'] ?? null,
-                    ]
-                );
+                $existingMember = Member::withTrashed()->where('user_id', $user->id)->first();
+                $memberPayload = [
+                    'no_kartu_member' => $validated['no_kartu_member'],
+                    'limit_pinjam_buku' => (int) $validated['limit_pinjam_buku'],
+                    'jenis_kelamin' => $validated['jenis_kelamin'],
+                    'no_telp' => $validated['no_telp'] ?? null,
+                    'alamat' => $validated['alamat'] ?? null,
+                ];
+
+                if ($existingMember) {
+                    if ($existingMember->trashed()) {
+                        $existingMember->restore();
+                    }
+                    $existingMember->update($memberPayload);
+                } else {
+                    Member::query()->create(array_merge(['user_id' => $user->id], $memberPayload));
+                }
             });
 
             return redirect()
@@ -370,27 +379,29 @@ class AdminUserController extends Controller
     {
         $reg = MemberRegistration::findOrFail($id);
 
-        $user = User::create([
-            'nama' => $reg->nama,
-            'email' => $reg->email,
-            'password' => $reg->password,
-            'role_id' => 3,
-            'status' => 'active',
-        ]);
+        DB::transaction(function () use ($reg): void {
+            $user = User::create([
+                'nama' => $reg->nama,
+                'email' => $reg->email,
+                'password' => $reg->password,
+                'role_id' => 3,
+                'status' => 'active',
+            ]);
 
-        $noKartu = 'MBR' . str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
+            $noKartu = 'MBR' . str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
 
-        Member::create([
-            'user_id' => $user->id,
-            'no_kartu_member' => $noKartu,
-            'limit_pinjam_buku' => 3,
-            'jenis_kelamin' => $reg->jenis_kelamin,
-            'alamat' => $reg->alamat,
-            'no_telp' => $reg->no_telp,
-            'deleted_at' => null,
-        ]);
+            Member::create([
+                'user_id' => $user->id,
+                'no_kartu_member' => $noKartu,
+                'limit_pinjam_buku' => 3,
+                'jenis_kelamin' => $reg->jenis_kelamin,
+                'alamat' => $reg->alamat,
+                'no_telp' => $reg->no_telp,
+                'deleted_at' => null,
+            ]);
 
-        $reg->delete();
+            $reg->delete();
+        });
 
         return redirect()->back()->with('success', 'Pendaftaran berhasil disetujui dan akun member telah dibuat.');
     }

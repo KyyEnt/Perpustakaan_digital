@@ -3,7 +3,6 @@
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\BookController;
-use App\Http\Controllers\BookCopyController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\EbookController;
 use App\Http\Controllers\LoanController;
@@ -161,8 +160,7 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::get('/fines', [LoanController::class, 'finesIndex'])->name('fines.index');
     Route::patch('/fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
 
-
-    // Katalog, Eksemplar, Ebook & Master Data
+    // Katalog Buku & Eksemplar (digabung ke BookController)
     Route::resource('authors', AuthorController::class)->except(['create', 'show', 'edit']);
     Route::resource('publishers', PublisherController::class)->except(['create', 'show', 'edit']);
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
@@ -171,10 +169,11 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
     Route::resource('ebooks', EbookController::class)->except(['create', 'show', 'edit', 'update']);
 
-    Route::post('copies/bulk-store', [BookCopyController::class, 'bulkStore'])->name('copies.bulk-store');
-    Route::delete('copies/bulk-destroy', [BookCopyController::class, 'bulkDestroy'])->name('copies.bulk-destroy');
-    Route::delete('copies/bulk-destroy-by-count', [BookCopyController::class, 'bulkDestroyByCount'])->name('copies.bulk-destroy-by-count');
-    Route::resource('copies', BookCopyController::class)->except(['create', 'show', 'edit']);
+    Route::post('books/{book}/copies/bulk', [BookController::class, 'bulkStoreCopies'])->name('books.copies.bulk-store');
+    Route::put('books/{book}/copies/{copy}', [BookController::class, 'updateCopy'])->name('books.copies.update');
+    Route::delete('books/{book}/copies/{copy}', [BookController::class, 'destroyCopy'])->name('books.copies.destroy');
+    Route::delete('books/{book}/copies/bulk', [BookController::class, 'bulkDestroyCopies'])->name('books.copies.bulk-destroy');
+    Route::delete('books/{book}/copies/bulk-by-count', [BookController::class, 'bulkDestroyCopiesByCount'])->name('books.copies.bulk-destroy-by-count');
 
     Route::resource('books', BookController::class);
 });

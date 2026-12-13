@@ -14,7 +14,93 @@
             ? collect($trashedSource->items())
             : collect($trashedSource))->filter(fn ($item) => is_object($item));
         $trashedTotal = method_exists($trashedSource, 'total') ? $trashedSource->total() : $trashedCollection->count();
+
+        $successMessage = session('success');
+        $errorMessage = session('error');
+        $flashToken = session()->getId() . ':' . md5((string) ($successMessage ?? '') . '|' . (string) ($errorMessage ?? '') . '|' . request()->fullUrl());
     @endphp
+
+    <style>
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+
+        @keyframes penSoftUser {
+            0%, 100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+            50% {
+                transform: translate(0.75px, -0.75px) rotate(-3deg);
+            }
+        }
+
+        @keyframes trashSoftUser {
+            0%, 82%, 100% {
+                transform: rotate(0deg);
+            }
+            87% {
+                transform: rotate(-4deg);
+            }
+            93% {
+                transform: rotate(4deg);
+            }
+        }
+
+        .anim-user-edit {
+            animation: penSoftUser 3.2s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        .anim-user-delete {
+            animation: trashSoftUser 4.6s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        tbody tr:nth-child(2) .anim-user-edit,
+        tbody tr:nth-child(2) .anim-user-delete {
+            animation-delay: 0.35s;
+        }
+        tbody tr:nth-child(3) .anim-user-edit,
+        tbody tr:nth-child(3) .anim-user-delete {
+            animation-delay: 0.7s;
+        }
+        tbody tr:nth-child(4) .anim-user-edit,
+        tbody tr:nth-child(4) .anim-user-delete {
+            animation-delay: 1.05s;
+        }
+        tbody tr:nth-child(5) .anim-user-edit,
+        tbody tr:nth-child(5) .anim-user-delete {
+            animation-delay: 1.4s;
+        }
+        tbody tr:nth-child(6) .anim-user-edit,
+        tbody tr:nth-child(6) .anim-user-delete {
+            animation-delay: 1.75s;
+        }
+        tbody tr:nth-child(7) .anim-user-edit,
+        tbody tr:nth-child(7) .anim-user-delete {
+            animation-delay: 2.1s;
+        }
+        tbody tr:nth-child(8) .anim-user-edit,
+        tbody tr:nth-child(8) .anim-user-delete {
+            animation-delay: 2.45s;
+        }
+        tbody tr:nth-child(n+9) .anim-user-edit,
+        tbody tr:nth-child(n+9) .anim-user-delete {
+            animation-delay: 2.8s;
+        }
+
+        .user-action-btn:hover .anim-user-edit,
+        .user-action-btn:hover .anim-user-delete {
+            animation-duration: 0.9s;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .anim-user-edit,
+            .anim-user-delete {
+                animation: none;
+            }
+        }
+    </style>
 
     <!-- Tombol-tombol aksi dipindahkan ke kanan topbar menggunakan slot headerActions -->
     <x-slot name="headerActions">
@@ -22,6 +108,7 @@
             @if ($isAdmin)
                 <!-- Tombol Tab Admin & Petugas (Hanya tampil untuk Admin) -->
                 <a
+                    id="link-tab-staff"
                     href="{{ route('admin.users.index', ['tab' => 'staff', 'search' => $search]) }}"
                     class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider shadow-xs active:scale-[0.99] transition {{ $tab === 'staff' ? 'bg-indigo-600 text-white shadow-indigo-600/20 hover:bg-indigo-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
                 >
@@ -29,13 +116,14 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                     </svg>
                     <span>Admin & Petugas</span>
-                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
+                    <span id="badge-staff-total" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
                         {{ $staffUsers->total() }}
                     </span>
                 </a>
 
                 <!-- Tombol Tab Member -->
                 <a
+                    id="link-tab-member"
                     href="{{ route('admin.users.index', ['tab' => 'member', 'search' => $search]) }}"
                     class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider shadow-xs active:scale-[0.99] transition {{ $tab === 'member' ? 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
                 >
@@ -43,7 +131,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
                     </svg>
                     <span>Member</span>
-                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'member' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
+                    <span id="badge-member-total" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'member' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
                         {{ $memberUsers->total() }}
                     </span>
                 </a>
@@ -182,13 +270,19 @@
                         @endif
 
                         <div class="pt-1 flex justify-end gap-2">
-                            <form action="{{ route('admin.member.approve', $reg->id) }}" method="POST" class="inline">
+                            <form action="{{ route('admin.member.approve', $reg->id) }}"
+                                  method="POST"
+                                  class="inline form-approve-member"
+                                  data-member-name="{{ $reg->nama }}">
                                 @csrf
                                 <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer">
                                     <span>Setujui</span>
                                 </button>
                             </form>
-                            <form action="{{ route('admin.member.reject', $reg->id) }}" method="POST" class="inline" onsubmit="return confirm('Yakin ingin menolak pendaftaran ini?')">
+                            <form action="{{ route('admin.member.reject', $reg->id) }}"
+                                  method="POST"
+                                  class="inline form-reject-member"
+                                  data-member-name="{{ $reg->nama }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
@@ -392,16 +486,16 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            @if (session('success'))
-                <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
+            @if ($successMessage)
+                <div data-flash-alert="1" class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
-                    <span>{{ session('success') }}</span>
+                    <span>{{ $successMessage }}</span>
                 </div>
             @endif
 
-            @if (session('error'))
-                <div class="p-4 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs sm:text-sm shadow-xs">
-                    {{ session('error') }}
+            @if ($errorMessage)
+                <div data-flash-alert="1" class="p-4 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs sm:text-sm shadow-xs">
+                    {{ $errorMessage }}
                 </div>
             @endif
 
@@ -411,18 +505,26 @@
                 <div class="p-6 space-y-4">
                     <!-- Bagian atas tabel -->
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <form method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col sm:flex-row gap-2.5">
-                            <input type="hidden" name="tab" value="{{ $tab }}">
-                            <x-text-input type="text" name="search" value="{{ $search }}"
-                                          placeholder="Cari nama, email, no. kartu, atau telp..."
-                                          class="w-full sm:w-80 rounded-xl text-sm" />
-                            <x-secondary-button type="submit" class="rounded-xl">Cari</x-secondary-button>
-                            @if ($search !== '')
-                                <a href="{{ route('admin.users.index', ['tab' => $tab]) }}"
-                                   class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition">
-                                    Reset
-                                </a>
-                            @endif
+                        <form id="form-search-users" method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="hidden" id="input-tab-users" name="tab" value="{{ $tab }}">
+                            <x-text-input
+                                id="input-search-users"
+                                type="text"
+                                name="search"
+                                value="{{ $search }}"
+                                placeholder="Cari nama, email, no. kartu, atau telp..."
+                                class="w-full sm:w-80 rounded-xl text-sm"
+                                autocomplete="off"
+                            />
+                            <x-secondary-button id="btn-search-users" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                            <a
+                                id="btn-reset-search-users"
+                                href="{{ route('admin.users.index', ['tab' => $tab]) }}"
+                                style="display: {{ $search !== '' ? 'inline-flex' : 'none' }};"
+                                class="items-center justify-center px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition"
+                            >
+                                Reset
+                            </a>
                         </form>
 
                         @if ($isAdmin && $tab === 'staff')
@@ -438,239 +540,476 @@
                         @endif
                     </div>
 
-                    @if ($isAdmin && $tab === 'staff')
-                        <!-- Tabel Staff (Hanya Admin) -->
-                        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                                <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
-                                    <tr>
-                                        <th class="px-4 py-3 text-left">Nama</th>
-                                        <th class="px-4 py-3 text-left">Email</th>
-                                        <th class="px-4 py-3 text-left">Role</th>
-                                        <th class="px-4 py-3 text-left">Status</th>
-                                        <th class="px-4 py-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-200/80 bg-white">
-                                    @forelse ($staffUsers as $user)
-                                        @php
-                                            $isActive = ($user->status ?? 'active') === 'active';
-                                            $roleName = strtolower($user->role->role ?? '');
-                                            $isSelf = (int) auth()->id() === (int) $user->id;
-                                            $canSoftDelete = $roleName === 'petugas' && ! $isSelf;
-                                        @endphp
-                                        <tr class="hover:bg-indigo-50/25 transition-colors">
-                                            <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
-                                            <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
-                                            <td class="px-4 py-3">
-                                                <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 uppercase">
-                                                    {{ $user->role?->role ?? '-' }}
-                                                </span>
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
-                                                    {{ $isActive ? 'Aktif' : 'Nonaktif' }}
-                                                </span>
-                                            </td>
-                                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                                                <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'staff']) }}"
-                                                   class="inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
-                                                    Edit Staff
-                                                </a>
-
-                                                @if ($canSoftDelete)
-                                                    <form action="{{ route('admin.users.destroy', $user->id) }}"
-                                                          method="POST"
-                                                          class="inline form-delete-user"
-                                                          data-user-name="{{ $user->nama }}"
-                                                          data-user-role="{{ $roleName }}">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="inline-flex items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                                                            Hapus
-                                                        </button>
-                                                    </form>
-                                                @else
-                                                    <span class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed"
-                                                          title="Akun Admin atau akun sendiri tidak dapat dihapus">
-                                                        Terkunci
-                                                    </span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @empty
+                    <div id="users-table-container" class="space-y-4">
+                        @if ($isAdmin && $tab === 'staff')
+                            <!-- Tabel Staff (Hanya Admin) -->
+                            <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+                                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
                                         <tr>
-                                            <td colspan="5" class="px-4 py-8 text-center text-slate-500 text-sm">
-                                                Belum ada data admin atau petugas.
-                                            </td>
+                                            <th class="px-4 py-3 text-left">Nama</th>
+                                            <th class="px-4 py-3 text-left">Email</th>
+                                            <th class="px-4 py-3 text-left">Role</th>
+                                            <th class="px-4 py-3 text-left">Status</th>
+                                            <th class="px-4 py-3 text-right">Aksi</th>
                                         </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-
-                        @if ($staffUsers->hasPages())
-                            <div class="pt-2">{{ $staffUsers->links() }}</div>
-                        @endif
-                    @else
-                        <!-- Tabel Member (Bisa diakses Admin & Petugas) -->
-                        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                                <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
-                                    <tr>
-                                        <th class="px-4 py-3 text-left">No. Kartu</th>
-                                        <th class="px-4 py-3 text-left">Nama</th>
-                                        <th class="px-4 py-3 text-left">Email</th>
-                                        <th class="px-4 py-3 text-left">Limit Pinjam</th>
-                                        <th class="px-4 py-3 text-left">Status</th>
-                                        <th class="px-4 py-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-200/80 bg-white">
-                                    @forelse ($memberUsers as $user)
-                                        @php
-                                            $isActive = ($user->status ?? 'active') === 'active';
-                                            $roleName = strtolower($user->role->role ?? 'member');
-                                            $isSelf = (int) auth()->id() === (int) $user->id;
-                                            $canSoftDelete = $roleName !== 'admin' && ! $isSelf;
-                                        @endphp
-                                        <tr class="hover:bg-indigo-50/25 transition-colors">
-                                            <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
-                                                {{ $user->member?->no_kartu_member ?? '-' }}
-                                            </td>
-                                            <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
-                                            <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
-                                            <td class="px-4 py-3 text-slate-700">
-                                                <strong>{{ $user->member?->limit_pinjam_buku ?? 3 }}</strong> buku
-                                            </td>
-                                            <td class="px-4 py-3">
-                                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
-                                                    {{ $isActive ? 'Aktif' : 'Nonaktif' }}
-                                                </span>
-                                            </td>
-                                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                                                <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'member']) }}"
-                                                   class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition">
-                                                    Edit Member
-                                                </a>
-
-                                                @if ($canSoftDelete)
-                                                    <form action="{{ route('admin.users.destroy', $user->id) }}"
-                                                          method="POST"
-                                                          class="inline form-delete-user"
-                                                          data-user-name="{{ $user->nama }}"
-                                                          data-user-role="{{ $roleName }}">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="inline-flex items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                                                            Hapus
-                                                        </button>
-                                                    </form>
-                                                @else
-                                                    <span class="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed"
-                                                          title="Akun Admin tidak dapat dihapus">
-                                                        Terkunci
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200/80 bg-white">
+                                        @forelse ($staffUsers as $user)
+                                            @php
+                                                $isActive = ($user->status ?? 'active') === 'active';
+                                                $roleName = strtolower($user->role->role ?? '');
+                                                $isSelf = (int) auth()->id() === (int) $user->id;
+                                                $canSoftDelete = $roleName === 'petugas' && ! $isSelf;
+                                            @endphp
+                                            <tr class="hover:bg-indigo-50/25 transition-colors">
+                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
+                                                <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
+                                                <td class="px-4 py-3">
+                                                    <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 uppercase">
+                                                        {{ $user->role?->role ?? '-' }}
                                                     </span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="6" class="px-4 py-8 text-center text-slate-500 text-sm">
-                                                Belum ada data member.
-                                            </td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                                                        {{ $isActive ? 'Aktif' : 'Nonaktif' }}
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                        <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'staff']) }}"
+                                                           title="Edit Staff"
+                                                           aria-label="Edit Staff"
+                                                           class="user-action-btn inline-flex items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200/80 p-2 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition">
+                                                            <svg class="anim-user-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                                            </svg>
+                                                        </a>
 
-                        @if ($memberUsers->hasPages())
-                            <div class="pt-2">{{ $memberUsers->links() }}</div>
+                                                        @if ($canSoftDelete)
+                                                            <form action="{{ route('admin.users.destroy', $user->id) }}"
+                                                                  method="POST"
+                                                                  class="inline form-delete-user"
+                                                                  data-user-name="{{ $user->nama }}"
+                                                                  data-user-role="{{ $roleName }}">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit"
+                                                                        title="Hapus"
+                                                                        aria-label="Hapus"
+                                                                        class="user-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                    <svg class="anim-user-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                                    </svg>
+                                                                </button>
+                                                            </form>
+                                                        @else
+                                                            <span class="inline-flex items-center justify-center rounded-lg bg-slate-100 border border-slate-200/80 p-2 text-slate-400 cursor-not-allowed"
+                                                                  title="Akun Admin atau akun sendiri tidak dapat dihapus"
+                                                                  aria-label="Terkunci">
+                                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                                                </svg>
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="5" class="px-4 py-8 text-center text-slate-500 text-sm">
+                                                    Belum ada data admin atau petugas.
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if ($staffUsers->hasPages())
+                                <div class="pt-2">{{ $staffUsers->links() }}</div>
+                            @endif
+                        @else
+                            <!-- Tabel Member (Bisa diakses Admin & Petugas) -->
+                            <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+                                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left">No. Kartu</th>
+                                            <th class="px-4 py-3 text-left">Nama</th>
+                                            <th class="px-4 py-3 text-left">Email</th>
+                                            <th class="px-4 py-3 text-left">Limit Pinjam</th>
+                                            <th class="px-4 py-3 text-left">Status</th>
+                                            <th class="px-4 py-3 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200/80 bg-white">
+                                        @forelse ($memberUsers as $user)
+                                            @php
+                                                $isActive = ($user->status ?? 'active') === 'active';
+                                                $roleName = strtolower($user->role->role ?? 'member');
+                                                $isSelf = (int) auth()->id() === (int) $user->id;
+                                                $canSoftDelete = $roleName !== 'admin' && ! $isSelf;
+                                            @endphp
+                                            <tr class="hover:bg-indigo-50/25 transition-colors">
+                                                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
+                                                    {{ $user->member?->no_kartu_member ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
+                                                <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
+                                                <td class="px-4 py-3 text-slate-700">
+                                                    <strong>{{ $user->member?->limit_pinjam_buku ?? 3 }}</strong> buku
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                                                        {{ $isActive ? 'Aktif' : 'Nonaktif' }}
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                        <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'member']) }}"
+                                                           title="Edit Member"
+                                                           aria-label="Edit Member"
+                                                           class="user-action-btn inline-flex items-center justify-center rounded-lg bg-emerald-50 border border-emerald-200/80 p-2 text-emerald-700 hover:bg-emerald-100 active:scale-95 transition">
+                                                            <svg class="anim-user-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                                            </svg>
+                                                        </a>
+
+                                                        @if ($canSoftDelete)
+                                                            <form action="{{ route('admin.users.destroy', $user->id) }}"
+                                                                  method="POST"
+                                                                  class="inline form-delete-user"
+                                                                  data-user-name="{{ $user->nama }}"
+                                                                  data-user-role="{{ $roleName }}">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit"
+                                                                        title="Hapus"
+                                                                        aria-label="Hapus"
+                                                                        class="user-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                    <svg class="anim-user-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                                    </svg>
+                                                                </button>
+                                                            </form>
+                                                        @else
+                                                            <span class="inline-flex items-center justify-center rounded-lg bg-slate-100 border border-slate-200/80 p-2 text-slate-400 cursor-not-allowed"
+                                                                  title="Akun Admin tidak dapat dihapus"
+                                                                  aria-label="Terkunci">
+                                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                                                                </svg>
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="6" class="px-4 py-8 text-center text-slate-500 text-sm">
+                                                    Belum ada data member.
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if ($memberUsers->hasPages())
+                                <div class="pt-2">{{ $memberUsers->links() }}</div>
+                            @endif
                         @endif
-                    @endif
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- SweetAlert2 CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <style>
-        .swal2-container {
-            z-index: 100000 !important;
-        }
-    </style>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            @if (session('success'))
+        (function () {
+            if (window.__adminUsersPageInitialized) return;
+            window.__adminUsersPageInitialized = true;
+            window.__shownFlashKeys = window.__shownFlashKeys || new Set();
+
+            function showFlashOnce(token, message, title = 'Berhasil!', icon = 'success', confirmColor = '#4f46e5') {
+                if (!message || typeof Swal === 'undefined') return;
+                const cleanMsg = String(message).trim();
+                if (!cleanMsg) return;
+
+                const storageKey = `swal_users_${token}_${icon}`;
+                if (window.__shownFlashKeys.has(storageKey) || sessionStorage.getItem(storageKey)) {
+                    return;
+                }
+
+                window.__shownFlashKeys.add(storageKey);
+                sessionStorage.setItem(storageKey, '1');
+                document.querySelectorAll('[data-flash-alert="1"]').forEach((el) => el.remove());
+
                 Swal.fire({
-                    title: 'Berhasil!',
-                    text: @js(session('success')),
-                    icon: 'success',
-                    confirmButtonColor: '#4f46e5',
+                    title,
+                    text: cleanMsg,
+                    icon,
+                    confirmButtonColor: confirmColor,
                     confirmButtonText: 'OK'
                 });
-            @endif
+            }
 
-            @if (session('error'))
+            function confirmFormSubmit(form, options) {
+                if (typeof Swal === 'undefined') {
+                    if (confirm(options.fallbackText)) {
+                        if (typeof options.beforeSubmit === 'function') options.beforeSubmit();
+                        form.submit();
+                    }
+                    return;
+                }
+
                 Swal.fire({
-                    title: 'Gagal!',
-                    text: @js(session('error')),
-                    icon: 'error',
-                    confirmButtonColor: '#e11d48',
-                    confirmButtonText: 'OK'
+                    target: options.target || document.body,
+                    title: options.title,
+                    text: options.text,
+                    icon: options.icon || 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: options.confirmColor || '#4f46e5',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: options.confirmText || 'Ya, Lanjutkan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        if (typeof options.beforeSubmit === 'function') options.beforeSubmit();
+                        form.submit();
+                    }
                 });
-            @endif
+            }
 
-            document.querySelectorAll('.form-delete-user').forEach(form => {
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    const userName = form.dataset.userName || 'akun ini';
-                    const userRole = form.dataset.userRole || 'user';
+            function cleanupBeforeCache() {
+                clearTimeout(window.__usersSearchTimer);
+                if (window.__usersSearchController) {
+                    window.__usersSearchController.abort();
+                }
+                document.documentElement.style.overflow = '';
+                document.body.style.overflow = '';
+                document.querySelectorAll('[data-flash-alert="1"]').forEach((el) => el.remove());
 
-                    Swal.fire({
-                        title: `Hapus Akun ${userName}?`,
-                        text: `Akun dengan role (${userRole}) ini akan diarsipkan menggunakan soft delete.`,
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#e11d48',
-                        cancelButtonColor: '#64748b',
-                        confirmButtonText: 'Ya, Hapus!',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            form.submit();
-                        }
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
+                    Swal.close();
+                }
+            }
+
+            function initAdminUsersPage() {
+                const container = document.getElementById('users-table-container');
+                if (!container) return;
+
+                const searchForm = document.getElementById('form-search-users');
+                const searchInput = document.getElementById('input-search-users');
+                const tabInput = document.getElementById('input-tab-users');
+                const resetBtn = document.getElementById('btn-reset-search-users');
+
+                function bindActionForms() {
+                    document.querySelectorAll('.form-delete-user').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const userName = form.dataset.userName || 'akun ini';
+                            const userRole = form.dataset.userRole || 'user';
+
+                            confirmFormSubmit(form, {
+                                title: `Hapus Akun ${userName}?`,
+                                text: `Akun dengan role (${userRole}) ini akan diarsipkan menggunakan soft delete.`,
+                                icon: 'warning',
+                                confirmColor: '#e11d48',
+                                confirmText: 'Ya, Hapus!',
+                                fallbackText: `Hapus Akun ${userName}?`
+                            });
+                        });
                     });
-                });
-            });
 
-            document.querySelectorAll('.form-restore-user').forEach(form => {
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    const userName = form.dataset.userName || 'akun ini';
-                    const userRole = form.dataset.userRole || 'user';
-                    const modalEl = document.getElementById('restore-users-modal');
+                    document.querySelectorAll('.form-restore-user').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const userName = form.dataset.userName || 'akun ini';
+                            const userRole = form.dataset.userRole || 'user';
+                            const modalEl = document.getElementById('restore-users-modal');
 
-                    Swal.fire({
-                        target: modalEl || document.body,
-                        title: `Pulihkan Akun ${userName}?`,
-                        text: `Akun dengan role (${userRole}) ini akan dikembalikan ke daftar aktif.`,
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonColor: '#0d9488',
-                        cancelButtonColor: '#64748b',
-                        confirmButtonText: 'Ya, Pulihkan!',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            window.dispatchEvent(new CustomEvent('close-restore-users-modal'));
-                            form.submit();
-                        }
+                            confirmFormSubmit(form, {
+                                target: modalEl || document.body,
+                                title: `Pulihkan Akun ${userName}?`,
+                                text: `Akun dengan role (${userRole}) ini akan dikembalikan ke daftar aktif.`,
+                                icon: 'question',
+                                confirmColor: '#0d9488',
+                                confirmText: 'Ya, Pulihkan!',
+                                fallbackText: `Pulihkan Akun ${userName}?`,
+                                beforeSubmit: () => {
+                                    window.dispatchEvent(new CustomEvent('close-restore-users-modal'));
+                                }
+                            });
+                        });
                     });
-                });
-            });
-        });
+
+                    document.querySelectorAll('.form-approve-member').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const memberName = form.dataset.memberName || 'pendaftar ini';
+                            const modalEl = document.getElementById('member-approval-modal');
+
+                            confirmFormSubmit(form, {
+                                target: modalEl || document.body,
+                                title: `Setujui ${memberName}?`,
+                                text: 'Pendaftaran member akan disetujui dan akun diaktifkan.',
+                                icon: 'question',
+                                confirmColor: '#4f46e5',
+                                confirmText: 'Ya, Setujui',
+                                fallbackText: `Setujui pendaftaran ${memberName}?`,
+                                beforeSubmit: () => {
+                                    window.dispatchEvent(new CustomEvent('close-member-approval-modal'));
+                                }
+                            });
+                        });
+                    });
+
+                    document.querySelectorAll('.form-reject-member').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const memberName = form.dataset.memberName || 'pendaftar ini';
+                            const modalEl = document.getElementById('member-approval-modal');
+
+                            confirmFormSubmit(form, {
+                                target: modalEl || document.body,
+                                title: `Tolak Pendaftaran ${memberName}?`,
+                                text: 'Pendaftaran member ini akan ditolak dan dihapus.',
+                                icon: 'warning',
+                                confirmColor: '#e11d48',
+                                confirmText: 'Ya, Tolak',
+                                fallbackText: `Tolak pendaftaran ${memberName}?`,
+                                beforeSubmit: () => {
+                                    window.dispatchEvent(new CustomEvent('close-member-approval-modal'));
+                                }
+                            });
+                        });
+                    });
+                }
+
+                async function performLiveSearch(customUrl = null) {
+                    if (!searchForm || !searchInput) return;
+
+                    if (window.__usersSearchController) {
+                        window.__usersSearchController.abort();
+                    }
+                    window.__usersSearchController = new AbortController();
+
+                    const url = customUrl
+                        ? new URL(customUrl, window.location.origin)
+                        : new URL(searchForm.action, window.location.origin);
+
+                    if (!customUrl) {
+                        const currentTab = tabInput ? tabInput.value : 'staff';
+                        const keyword = searchInput.value.trim();
+
+                        url.searchParams.set('tab', currentTab);
+                        if (keyword) {
+                            url.searchParams.set('search', keyword);
+                        } else {
+                            url.searchParams.delete('search');
+                        }
+                    }
+
+                    const activeKeyword = url.searchParams.get('search') || '';
+                    if (resetBtn) {
+                        resetBtn.style.display = activeKeyword !== '' ? 'inline-flex' : 'none';
+                    }
+
+                    window.history.replaceState({}, '', url.toString());
+
+                    try {
+                        const response = await fetch(url.toString(), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: window.__usersSearchController.signal
+                        });
+                        if (!response.ok) return;
+
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                        const newContainer = doc.getElementById('users-table-container');
+                        const currentContainer = document.getElementById('users-table-container');
+                        if (newContainer && currentContainer) {
+                            currentContainer.innerHTML = newContainer.innerHTML;
+                        }
+
+                        const newStaffBadge = doc.getElementById('badge-staff-total');
+                        const currentStaffBadge = document.getElementById('badge-staff-total');
+                        if (newStaffBadge && currentStaffBadge) {
+                            currentStaffBadge.textContent = newStaffBadge.textContent;
+                        }
+
+                        const newMemberBadge = doc.getElementById('badge-member-total');
+                        const currentMemberBadge = document.getElementById('badge-member-total');
+                        if (newMemberBadge && currentMemberBadge) {
+                            currentMemberBadge.textContent = newMemberBadge.textContent;
+                        }
+
+                        bindActionForms();
+                    } catch (err) {
+                        if (err.name !== 'AbortError') console.error(err);
+                    }
+                }
+
+                if (searchForm && !searchForm.dataset.searchBound) {
+                    searchForm.dataset.searchBound = '1';
+                    searchForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        clearTimeout(window.__usersSearchTimer);
+                        performLiveSearch();
+                    });
+                }
+
+                if (searchInput && !searchInput.dataset.searchBound) {
+                    searchInput.dataset.searchBound = '1';
+                    searchInput.addEventListener('input', function () {
+                        clearTimeout(window.__usersSearchTimer);
+                        window.__usersSearchTimer = setTimeout(() => {
+                            performLiveSearch();
+                        }, 250);
+                    });
+                }
+
+                if (resetBtn && !resetBtn.dataset.resetBound) {
+                    resetBtn.dataset.resetBound = '1';
+                    resetBtn.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        clearTimeout(window.__usersSearchTimer);
+                        if (searchInput) searchInput.value = '';
+                        performLiveSearch();
+                        if (searchInput) searchInput.focus();
+                    });
+                }
+
+                bindActionForms();
+
+                const flashToken = @json($flashToken);
+                const successEl = document.querySelector('[data-flash-alert="1"].bg-emerald-50\\/90');
+                const flashSuccess = successEl ? successEl.textContent.replace('✓', '').trim() : @json($successMessage);
+                if (flashSuccess) {
+                    showFlashOnce(flashToken, flashSuccess, 'Berhasil!', 'success', '#4f46e5');
+                }
+
+                const errorEl = document.querySelector('[data-flash-alert="1"].bg-rose-50\\/90');
+                const flashError = errorEl ? errorEl.textContent.trim() : @json($errorMessage);
+                if (flashError) {
+                    showFlashOnce(flashToken, flashError, 'Gagal!', 'error', '#e11d48');
+                }
+            }
+
+            document.addEventListener('turbo:load', initAdminUsersPage);
+            document.addEventListener('DOMContentLoaded', initAdminUsersPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
     </script>
 </x-app-layout>

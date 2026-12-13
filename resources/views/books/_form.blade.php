@@ -55,19 +55,18 @@
                 <x-input-error :messages="$errors->get('judul')" class="mt-1" />
             </div>
 
-            <!-- ISBN & PENERBIT -->
+            <!-- ISBN (OPSIONAL) & PENERBIT -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <x-input-label for="isbn" value="ISBN (Hanya angka dan tanda hubung)" />
+                    <x-input-label for="isbn" value="ISBN (Opsional, angka & tanda hubung)" />
                     <x-text-input
                         id="isbn"
                         name="isbn"
                         type="text"
                         class="mt-1.5 block w-full rounded-xl text-sm"
                         :value="old('isbn', $book->isbn ?? '')"
-                        placeholder="Contoh: 978-602-..."
+                        placeholder="Opsional, contoh: 978-602-..."
                         maxlength="20"
-                        required
                         oninput="this.value = this.value.replace(/[^0-9-]/g, '')"
                     />
                     <x-input-error :messages="$errors->get('isbn')" class="mt-1" />
@@ -152,7 +151,7 @@
             </div>
         </div>
 
-        <!-- KANAN (4 Kolom): Upload Cover Buku -->
+        <!-- KANAN (4 Kolom): Upload Cover Buku (Opsional) -->
         <aside
             class="lg:col-span-4 rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-6 shadow-sm"
             x-data="{
@@ -171,8 +170,8 @@
         >
             <div class="flex items-center justify-between gap-2 mb-4">
                 <h3 class="text-sm font-bold text-slate-800">Cover Buku</h3>
-                <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                    {{ isset($book) ? 'Opsional' : 'Wajib' }}
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                    Opsional
                 </span>
             </div>
 
@@ -197,7 +196,7 @@
                         </svg>
                     </div>
                     <h4 class="text-xs font-bold text-slate-700">Upload Sampul Buku</h4>
-                    <p class="mt-1 text-[11px] text-slate-400">JPG, PNG, atau WEBP (Potret)</p>
+                    <p class="mt-1 text-[11px] text-slate-400">JPG, PNG, atau WEBP (Opsional)</p>
                     <span class="mt-3 inline-flex items-center rounded-lg bg-indigo-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-xs group-hover:bg-indigo-700 transition">
                         Telusuri File
                     </span>
@@ -209,7 +208,6 @@
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     @change="updatePreview($event)"
-                    {{ isset($book) ? '' : 'required' }}
                     class="sr-only"
                 />
             </label>

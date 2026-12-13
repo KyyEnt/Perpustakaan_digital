@@ -17,11 +17,17 @@
         </div>
     </x-slot>
 
+    <style>
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+    </style>
+
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-sm sm:rounded-xl border border-slate-200/80 p-6">
                 @if ($errors->any())
-                    <div class="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                    <div data-flash-alert="1" class="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                         <ul class="list-disc list-inside space-y-1">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -30,7 +36,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('admin.users.staff.store') }}" class="space-y-4">
+                <form id="form-create-staff" method="POST" action="{{ route('admin.users.staff.store') }}" class="space-y-4">
                     @csrf
                     <input type="hidden" name="role_id" value="{{ old('role_id', $petugasRoleId ?? 2) }}">
 
@@ -100,4 +106,47 @@
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            if (window.__createStaffPageInitialized) return;
+            window.__createStaffPageInitialized = true;
+
+            function cleanupBeforeCache() {
+                document.querySelectorAll('[data-flash-alert="1"]').forEach((el) => el.remove());
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+            }
+
+            function initCreateStaffPage() {
+                const form = document.getElementById('form-create-staff');
+                if (!form || form.dataset.bound) return;
+                form.dataset.bound = '1';
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    if (typeof Swal === 'undefined') {
+                        if (confirm('Simpan akun petugas baru ini?')) form.submit();
+                        return;
+                    }
+
+                    Swal.fire({
+                        title: 'Simpan akun petugas?',
+                        text: 'Pastikan data nama, email, dan status akun sudah benar.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: '#4f46e5',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Simpan',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) form.submit();
+                    });
+                });
+            }
+
+            document.addEventListener('turbo:load', initCreateStaffPage);
+            document.addEventListener('DOMContentLoaded', initCreateStaffPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
+    </script>
 </x-app-layout>

@@ -16,11 +16,17 @@
         </div>
     </x-slot>
 
+    <style>
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+    </style>
+
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white shadow-sm sm:rounded-xl border border-slate-200/80 p-6">
                 @if ($errors->any())
-                    <div class="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                    <div data-flash-alert="1" class="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                         <ul class="list-disc list-inside space-y-1">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -29,7 +35,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('admin.users.update', $user) }}" class="space-y-4">
+                <form id="form-edit-staff" method="POST" action="{{ route('admin.users.update', $user) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="is_member" value="0">
@@ -80,10 +86,53 @@
                            class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                             Batal
                         </a>
-                        <x-primary-button>Simpan Perubahan</x-primary-button>
+                        <x-primary-button class="cursor-pointer">Simpan Perubahan</x-primary-button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            if (window.__editStaffPageInitialized) return;
+            window.__editStaffPageInitialized = true;
+
+            function cleanupBeforeCache() {
+                document.querySelectorAll('[data-flash-alert="1"]').forEach((el) => el.remove());
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+            }
+
+            function initEditStaffPage() {
+                const form = document.getElementById('form-edit-staff');
+                if (!form || form.dataset.bound) return;
+                form.dataset.bound = '1';
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    if (typeof Swal === 'undefined') {
+                        if (confirm('Simpan perubahan akun ini?')) form.submit();
+                        return;
+                    }
+
+                    Swal.fire({
+                        title: 'Simpan perubahan akun?',
+                        text: 'Perubahan data admin atau petugas akan disimpan.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: '#4f46e5',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Simpan',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) form.submit();
+                    });
+                });
+            }
+
+            document.addEventListener('turbo:load', initEditStaffPage);
+            document.addEventListener('DOMContentLoaded', initEditStaffPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
+    </script>
 </x-app-layout>

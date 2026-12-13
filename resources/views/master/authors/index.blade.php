@@ -23,97 +23,190 @@
         $modalType = old('_modal_type');
         $initCreateOpen = $hasErrors && $modalType === 'create';
         $initEditOpen = $hasErrors && $modalType === 'edit';
-        $initEditId = old('_edit_id');
+        $initEditId = old('_edit_id', '');
         $initEditAction = old('_edit_action', '');
         $initEditNama = old('nama_penulis', '');
+        $successMessage = session('success');
     @endphp
 
     <style>
         .swal2-container {
             z-index: 100000 !important;
         }
+
+        @keyframes penSoftAuthor {
+            0%, 100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+            50% {
+                transform: translate(0.75px, -0.75px) rotate(-3deg);
+            }
+        }
+
+        @keyframes trashSoftAuthor {
+            0%, 82%, 100% {
+                transform: rotate(0deg);
+            }
+            87% {
+                transform: rotate(-4deg);
+            }
+            93% {
+                transform: rotate(4deg);
+            }
+        }
+
+        .anim-author-edit {
+            animation: penSoftAuthor 3.2s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        .anim-author-delete {
+            animation: trashSoftAuthor 4.6s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        tbody tr:nth-child(2) .anim-author-edit,
+        tbody tr:nth-child(2) .anim-author-delete {
+            animation-delay: 0.35s;
+        }
+        tbody tr:nth-child(3) .anim-author-edit,
+        tbody tr:nth-child(3) .anim-author-delete {
+            animation-delay: 0.7s;
+        }
+        tbody tr:nth-child(4) .anim-author-edit,
+        tbody tr:nth-child(4) .anim-author-delete {
+            animation-delay: 1.05s;
+        }
+        tbody tr:nth-child(5) .anim-author-edit,
+        tbody tr:nth-child(5) .anim-author-delete {
+            animation-delay: 1.4s;
+        }
+        tbody tr:nth-child(6) .anim-author-edit,
+        tbody tr:nth-child(6) .anim-author-delete {
+            animation-delay: 1.75s;
+        }
+        tbody tr:nth-child(7) .anim-author-edit,
+        tbody tr:nth-child(7) .anim-author-delete {
+            animation-delay: 2.1s;
+        }
+        tbody tr:nth-child(8) .anim-author-edit,
+        tbody tr:nth-child(8) .anim-author-delete {
+            animation-delay: 2.45s;
+        }
+        tbody tr:nth-child(n+9) .anim-author-edit,
+        tbody tr:nth-child(n+9) .anim-author-delete {
+            animation-delay: 2.8s;
+        }
+
+        .author-action-btn:hover .anim-author-edit,
+        .author-action-btn:hover .anim-author-delete {
+            animation-duration: 0.9s;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .anim-author-edit,
+            .anim-author-delete {
+                animation: none;
+            }
+        }
     </style>
 
     <div class="py-8">
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            @if (session('success'))
+            @if ($successMessage)
                 <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
-                    <span>{{ session('success') }}</span>
+                    <span>{{ $successMessage }}</span>
                 </div>
             @endif
 
-            <!-- Pencarian & Tabel -->
             <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
                 <div class="p-6 space-y-4">
-                    <form method="GET" action="{{ route('authors.index') }}" class="flex gap-2">
+                    <form id="form-search-author" method="GET" action="{{ route('authors.index') }}" class="flex gap-2">
                         <x-text-input
+                            id="input-search-author"
                             type="text"
                             name="search"
                             value="{{ request('search') }}"
                             placeholder="Cari nama penulis..."
                             class="w-full sm:w-72 rounded-xl"
+                            autocomplete="off"
                         />
-                        <x-secondary-button type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-author" type="submit" class="rounded-xl">Cari</x-secondary-button>
                     </form>
 
-                    <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                        <table class="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-                                <tr>
-                                    <th class="px-4 py-3 text-left w-16">#</th>
-                                    <th class="px-4 py-3 text-left">Nama Penulis</th>
-                                    <th class="px-4 py-3 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200 bg-white">
-                                @if ($authors->isNotEmpty())
-                                    @foreach ($authors as $index => $author)
-                                        <tr class="hover:bg-slate-50/70 transition-colors">
-                                            <td class="px-4 py-3 text-gray-500">{{ $authors->firstItem() + $index }}</td>
-                                            <td class="px-4 py-3 font-medium text-slate-900">{{ $author->nama_penulis }}</td>
-                                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn-open-edit-author inline-flex items-center rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
-                                                    data-id="{{ $author->id }}"
-                                                    data-action="{{ route('authors.update', $author) }}"
-                                                    data-nama="{{ $author->nama_penulis }}"
-                                                >
-                                                    Edit
-                                                </button>
+                    <div id="table-wrapper-author" class="space-y-4">
+                        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left w-16">#</th>
+                                        <th class="px-4 py-3 text-left">Nama Penulis</th>
+                                        <th class="px-4 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-author" class="divide-y divide-gray-200 bg-white">
+                                    @if ($authors->isNotEmpty())
+                                        @foreach ($authors as $index => $author)
+                                            <tr class="hover:bg-slate-50/70 transition-colors">
+                                                <td class="px-4 py-3 text-gray-500">{{ $authors->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $author->nama_penulis }}</td>
+                                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            title="Edit"
+                                                            aria-label="Edit"
+                                                            class="author-action-btn btn-open-edit-author inline-flex items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200/80 p-2 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition cursor-pointer"
+                                                            data-id="{{ $author->id }}"
+                                                            data-action="{{ route('authors.update', $author) }}"
+                                                            data-nama="{{ $author->nama_penulis }}"
+                                                        >
+                                                            <svg class="anim-author-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                                            </svg>
+                                                        </button>
 
-                                                <form method="POST"
-                                                      action="{{ route('authors.destroy', $author) }}"
-                                                      class="inline form-delete-author"
-                                                      data-author-name="{{ $author->nama_penulis }}">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer">
-                                                        Hapus
-                                                    </button>
-                                                </form>
+                                                        <form method="POST"
+                                                              action="{{ route('authors.destroy', $author) }}"
+                                                              class="inline form-delete-author"
+                                                              data-author-name="{{ $author->nama_penulis }}">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit"
+                                                                    title="Hapus"
+                                                                    aria-label="Hapus"
+                                                                    class="author-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                <svg class="anim-author-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                                </svg>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    @else
+                                        <tr>
+                                            <td colspan="3" class="px-4 py-6 text-center text-gray-500">
+                                                Belum ada data penulis.
                                             </td>
                                         </tr>
-                                    @endforeach
-                                @else
-                                    <tr>
-                                        <td colspan="3" class="px-4 py-6 text-center text-gray-500">
-                                            Belum ada data penulis.
-                                        </td>
-                                    </tr>
-                                @endif
-                            </tbody>
-                        </table>
-                    </div>
-
-                    @if ($authors->hasPages())
-                        <div class="pt-2">
-                            {{ $authors->links() }}
+                                    @endif
+                                </tbody>
+                            </table>
                         </div>
-                    @endif
+
+                        <div id="pagination-author">
+                            @if ($authors->hasPages())
+                                <div class="pt-2">
+                                    {{ $authors->links() }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -160,7 +253,7 @@
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('authors.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-author" method="POST" action="{{ route('authors.store') }}" class="p-5 sm:p-6 space-y-4">
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
@@ -300,128 +393,289 @@
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const createModal = document.getElementById('modal-create-author');
-            const editModal = document.getElementById('modal-edit-author');
-            const createInput = document.getElementById('create-nama-penulis');
-            const editForm = document.getElementById('form-edit-author');
-            const editIdInput = document.getElementById('edit-author-id');
-            const editActionInput = document.getElementById('edit-author-action');
-            const editNamaInput = document.getElementById('edit-nama-penulis');
+        (function () {
+            if (window.__authorPageInitialized) return;
+            window.__authorPageInitialized = true;
 
-            function syncBodyScroll() {
-                const isCreateVisible = createModal && createModal.style.display !== 'none';
-                const isEditVisible = editModal && editModal.style.display !== 'none';
-                const locked = isCreateVisible || isEditVisible;
-                document.documentElement.style.overflow = locked ? 'hidden' : '';
-                document.body.style.overflow = locked ? 'hidden' : '';
+            function confirmFormSubmit(form, options) {
+                if (typeof Swal === 'undefined') {
+                    if (confirm(options.fallbackText)) form.submit();
+                    return;
+                }
+
+                Swal.fire({
+                    title: options.title,
+                    text: options.text,
+                    icon: options.icon || 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: options.confirmColor || '#4f46e5',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: options.confirmText || 'Ya, Lanjutkan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit();
+                    }
+                });
             }
 
-            function openCreateModal() {
-                if (!createModal) return;
-                createModal.style.display = 'flex';
-                syncBodyScroll();
-                if (createInput) {
-                    setTimeout(() => createInput.focus(), 50);
+            function cleanupBeforeCache() {
+                clearTimeout(window.__authorSearchTimer);
+                if (window.__authorSearchController) {
+                    window.__authorSearchController.abort();
+                }
+                const createModal = document.getElementById('modal-create-author');
+                const editModal = document.getElementById('modal-edit-author');
+                if (createModal) createModal.style.display = 'none';
+                if (editModal) editModal.style.display = 'none';
+                document.documentElement.style.overflow = '';
+                document.body.style.overflow = '';
+
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
+                    Swal.close();
                 }
             }
 
-            function closeCreateModal() {
-                if (!createModal) return;
-                createModal.style.display = 'none';
-                syncBodyScroll();
-            }
+            function initAuthorPage() {
+                const createModal = document.getElementById('modal-create-author');
+                const editModal = document.getElementById('modal-edit-author');
+                if (!createModal && !editModal) return;
 
-            function openEditModal(btn) {
-                if (!editModal || !btn) return;
-                const id = btn.dataset.id || '';
-                const action = btn.dataset.action || '';
-                const nama = btn.dataset.nama || '';
+                const createInput = document.getElementById('create-nama-penulis');
+                const createForm = document.getElementById('form-create-author');
+                const editForm = document.getElementById('form-edit-author');
+                const editIdInput = document.getElementById('edit-author-id');
+                const editActionInput = document.getElementById('edit-author-action');
+                const editNamaInput = document.getElementById('edit-nama-penulis');
+                const searchForm = document.getElementById('form-search-author');
+                const searchInput = document.getElementById('input-search-author');
 
-                if (editForm && action) editForm.action = action;
-                if (editIdInput) editIdInput.value = id;
-                if (editActionInput) editActionInput.value = action;
-                if (editNamaInput) editNamaInput.value = nama;
-
-                editModal.style.display = 'flex';
-                syncBodyScroll();
-                if (editNamaInput) {
-                    setTimeout(() => editNamaInput.focus(), 50);
+                function syncBodyScroll() {
+                    const isCreateVisible = createModal && createModal.style.display !== 'none';
+                    const isEditVisible = editModal && editModal.style.display !== 'none';
+                    const locked = isCreateVisible || isEditVisible;
+                    document.documentElement.style.overflow = locked ? 'hidden' : '';
+                    document.body.style.overflow = locked ? 'hidden' : '';
                 }
-            }
 
-            function closeEditModal() {
-                if (!editModal) return;
-                editModal.style.display = 'none';
-                syncBodyScroll();
-            }
-
-            document.getElementById('btn-open-create-author')?.addEventListener('click', openCreateModal);
-            document.getElementById('btn-close-create-author-x')?.addEventListener('click', closeCreateModal);
-            document.getElementById('btn-close-create-author-cancel')?.addEventListener('click', closeCreateModal);
-
-            createModal?.addEventListener('click', (e) => {
-                if (e.target === createModal) closeCreateModal();
-            });
-
-            document.querySelectorAll('.btn-open-edit-author').forEach((btn) => {
-                btn.addEventListener('click', () => openEditModal(btn));
-            });
-
-            document.getElementById('btn-close-edit-author-x')?.addEventListener('click', closeEditModal);
-            document.getElementById('btn-close-edit-author-cancel')?.addEventListener('click', closeEditModal);
-
-            editModal?.addEventListener('click', (e) => {
-                if (e.target === editModal) closeEditModal();
-            });
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    closeCreateModal();
-                    closeEditModal();
+                function openCreateModal() {
+                    if (!createModal) return;
+                    createModal.style.display = 'flex';
+                    syncBodyScroll();
+                    if (createInput) setTimeout(() => createInput.focus(), 50);
                 }
-            });
 
-            syncBodyScroll();
+                function closeCreateModal() {
+                    if (!createModal) return;
+                    createModal.style.display = 'none';
+                    syncBodyScroll();
+                }
 
-            @if (session('success'))
-                if (typeof Swal !== 'undefined') {
+                function openEditModal(btn) {
+                    if (!editModal || !btn) return;
+                    const id = btn.dataset.id || '';
+                    const action = btn.dataset.action || '';
+                    const nama = btn.dataset.nama || '';
+
+                    if (editForm && action) editForm.action = action;
+                    if (editIdInput) editIdInput.value = id;
+                    if (editActionInput) editActionInput.value = action;
+                    if (editNamaInput) editNamaInput.value = nama;
+
+                    editModal.style.display = 'flex';
+                    syncBodyScroll();
+                    if (editNamaInput) setTimeout(() => editNamaInput.focus(), 50);
+                }
+
+                function closeEditModal() {
+                    if (!editModal) return;
+                    editModal.style.display = 'none';
+                    syncBodyScroll();
+                }
+
+                function bindRowActions() {
+                    document.querySelectorAll('.btn-open-edit-author').forEach((btn) => {
+                        if (btn.dataset.bound) return;
+                        btn.dataset.bound = '1';
+                        btn.addEventListener('click', () => openEditModal(btn));
+                    });
+
+                    document.querySelectorAll('.form-delete-author').forEach((form) => {
+                        if (form.dataset.bound) return;
+                        form.dataset.bound = '1';
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            const authorName = form.dataset.authorName || 'penulis ini';
+                            confirmFormSubmit(form, {
+                                title: `Hapus ${authorName}?`,
+                                text: 'Data penulis ini akan dihapus.',
+                                icon: 'warning',
+                                confirmColor: '#e11d48',
+                                confirmText: 'Ya, Hapus!',
+                                fallbackText: `Hapus ${authorName}?`
+                            });
+                        });
+                    });
+                }
+
+                async function performLiveSearch() {
+                    if (!searchForm || !searchInput) return;
+
+                    if (window.__authorSearchController) {
+                        window.__authorSearchController.abort();
+                    }
+                    window.__authorSearchController = new AbortController();
+
+                    const url = new URL(searchForm.action, window.location.origin);
+                    const keyword = searchInput.value.trim();
+                    if (keyword) {
+                        url.searchParams.set('search', keyword);
+                    } else {
+                        url.searchParams.delete('search');
+                    }
+
+                    window.history.replaceState({}, '', url.toString());
+
+                    try {
+                        const response = await fetch(url.toString(), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: window.__authorSearchController.signal
+                        });
+                        if (!response.ok) return;
+
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const newTbody = doc.getElementById('tbody-author');
+                        const currentTbody = document.getElementById('tbody-author');
+                        const newPagination = doc.getElementById('pagination-author');
+                        const currentPagination = document.getElementById('pagination-author');
+
+                        if (newTbody && currentTbody) {
+                            currentTbody.innerHTML = newTbody.innerHTML;
+                        }
+                        if (newPagination && currentPagination) {
+                            currentPagination.innerHTML = newPagination.innerHTML;
+                        }
+                        bindRowActions();
+                    } catch (err) {
+                        if (err.name !== 'AbortError') console.error(err);
+                    }
+                }
+
+                if (searchForm && !searchForm.dataset.searchBound) {
+                    searchForm.dataset.searchBound = '1';
+                    searchForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        clearTimeout(window.__authorSearchTimer);
+                        performLiveSearch();
+                    });
+                }
+
+                if (searchInput && !searchInput.dataset.searchBound) {
+                    searchInput.dataset.searchBound = '1';
+                    searchInput.addEventListener('input', function () {
+                        clearTimeout(window.__authorSearchTimer);
+                        window.__authorSearchTimer = setTimeout(() => {
+                            performLiveSearch();
+                        }, 250);
+                    });
+                }
+
+                const openCreateBtn = document.getElementById('btn-open-create-author');
+                if (openCreateBtn && !openCreateBtn.dataset.bound) {
+                    openCreateBtn.dataset.bound = '1';
+                    openCreateBtn.addEventListener('click', openCreateModal);
+                }
+
+                ['btn-close-create-author-x', 'btn-close-create-author-cancel'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && !el.dataset.bound) {
+                        el.dataset.bound = '1';
+                        el.addEventListener('click', closeCreateModal);
+                    }
+                });
+
+                if (createModal && !createModal.dataset.boundBackdrop) {
+                    createModal.dataset.boundBackdrop = '1';
+                    createModal.addEventListener('click', (e) => {
+                        if (e.target === createModal) closeCreateModal();
+                    });
+                }
+
+                if (createForm && !createForm.dataset.bound) {
+                    createForm.dataset.bound = '1';
+                    createForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        confirmFormSubmit(createForm, {
+                            title: 'Simpan data penulis?',
+                            text: 'Pastikan nama penulis sudah benar.',
+                            icon: 'question',
+                            confirmColor: '#4f46e5',
+                            confirmText: 'Ya, Simpan',
+                            fallbackText: 'Simpan data penulis ini?'
+                        });
+                    });
+                }
+
+                ['btn-close-edit-author-x', 'btn-close-edit-author-cancel'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && !el.dataset.bound) {
+                        el.dataset.bound = '1';
+                        el.addEventListener('click', closeEditModal);
+                    }
+                });
+
+                if (editModal && !editModal.dataset.boundBackdrop) {
+                    editModal.dataset.boundBackdrop = '1';
+                    editModal.addEventListener('click', (e) => {
+                        if (e.target === editModal) closeEditModal();
+                    });
+                }
+
+                if (editForm && !editForm.dataset.bound) {
+                    editForm.dataset.bound = '1';
+                    editForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        confirmFormSubmit(editForm, {
+                            title: 'Simpan perubahan penulis?',
+                            text: 'Perubahan nama penulis akan disimpan.',
+                            icon: 'question',
+                            confirmColor: '#4f46e5',
+                            confirmText: 'Ya, Simpan',
+                            fallbackText: 'Simpan perubahan penulis ini?'
+                        });
+                    });
+                }
+
+                bindRowActions();
+                syncBodyScroll();
+
+                const flashSuccess = @json($successMessage);
+                if (flashSuccess && typeof Swal !== 'undefined') {
                     Swal.fire({
                         title: 'Berhasil!',
-                        text: @js(session('success')),
+                        text: flashSuccess,
                         icon: 'success',
                         confirmButtonColor: '#4f46e5',
                         confirmButtonText: 'OK'
                     });
                 }
-            @endif
+            }
 
-            document.querySelectorAll('.form-delete-author').forEach((form) => {
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    const authorName = form.dataset.authorName || 'penulis ini';
-
-                    if (typeof Swal === 'undefined') {
-                        if (confirm(`Hapus ${authorName}?`)) form.submit();
-                        return;
-                    }
-
-                    Swal.fire({
-                        title: `Hapus ${authorName}?`,
-                        text: 'Data penulis ini akan dihapus.',
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#e11d48',
-                        cancelButtonColor: '#64748b',
-                        confirmButtonText: 'Ya, Hapus!',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            form.submit();
-                        }
-                    });
-                });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const createModal = document.getElementById('modal-create-author');
+                    const editModal = document.getElementById('modal-edit-author');
+                    if (createModal) createModal.style.display = 'none';
+                    if (editModal) editModal.style.display = 'none';
+                    document.documentElement.style.overflow = '';
+                    document.body.style.overflow = '';
+                }
             });
-        });
+
+            document.addEventListener('turbo:load', initAuthorPage);
+            document.addEventListener('DOMContentLoaded', initAuthorPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
     </script>
 </x-app-layout>
