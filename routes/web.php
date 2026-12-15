@@ -14,8 +14,12 @@ use App\Models\Category;
 use App\Models\Ebook;
 use App\Models\Fine;
 use App\Models\Loan;
+use App\Models\Member;
+use App\Models\Publisher;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -25,11 +29,9 @@ Route::get('/', function () {
 // Dashboard umum / Redirect otomatis berdasarkan role setelah login
 Route::get('/dashboard', function () {
     $user = Auth::user();
-    $roleName = $user->role->role ?? '';
+    $roleName =$user->role->role ?? '';
 
-    if ($roleName === 'admin') {
-        return redirect()->route('admin.dashboard');
-    } elseif ($roleName === 'petugas') {
+    if ($roleName === 'admin') { return redirect()->route('admin.dashboard'); } elseif ($roleName === 'petugas') {
         return redirect()->route('petugas.dashboard');
     } else {
         return redirect()->route('member.dashboard');
@@ -40,8 +42,117 @@ Route::get('/dashboard', function () {
 // 1. ROUTE KHUSUS MEMBER / ANGGOTA
 // ==========================================
 Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->group(function () {
-    Route::get('/dashboard', function () {
-        return view('member.dashboard');
+    Route::get('/dashboard', function (Request $request) {$user = Auth::user();
+
+        $member = Member::query()
+            ->with('user')
+            ->where('user_id', $user->id)
+            ->whereNull('deleted_at')
+            ->first();
+
+        $search = trim((string)$request->query('q', ''));
+        $selectedCategoryId =$request->query('category');
+        $selectedPublisherId =$request->query('publisher');
+
+        $loanCountsSubquery = DB::table('detail_peminjaman')
+            ->join('eksemplar_buku', 'detail_peminjaman.id_eksemplar', '=', 'eksemplar_buku.id')
+            ->select('eksemplar_buku.id_buku', DB::raw('COUNT(*) as total_dipinjam'))
+            ->groupBy('eksemplar_buku.id_buku');
+
+        $baseBooksQuery = Book::query()
+            ->with(['authors', 'publisher', 'categories', 'ebook'])
+            ->leftJoinSub($loanCountsSubquery, 'loan_stats', function ($join) {$join->on('books.id', '=', 'loan_stats.id_buku');
+            })
+            ->whereNull('books.deleted_at')
+            ->select('books.*', DB::raw('COALESCE(loan_stats.total_dipinjam, 0) as total_dipinjam'));
+
+        if ($search !== '') {$baseBooksQuery->where(function ($q) use ($search) {
+                $q->where('books.judul', 'like', "\%{$search}%")
+                    ->orWhere('books.isbn', 'like', "%{$search}%")
+                    ->orWhereHas('authors', function ($aq) use ($search) {
+                        $aq->where('nama_penulis', 'like', "\%{$search}%");
+                    });
+            });
+        }
+
+        if (!empty($selectedCategoryId)) {$baseBooksQuery->whereHas('categories', function ($cq) use ($selectedCategoryId) {
+                $cq->where('categories.id',$selectedCategoryId);
+            });
+        }
+
+        if (!empty($selectedPublisherId)) {
+            $baseBooksQuery->where('books.publisher_id',$selectedPublisherId);
+        }
+
+        $filteredBooks = (clone$baseBooksQuery)
+            ->orderByDesc('books.id')
+            ->take(18)
+            ->get();
+
+        $bestSellerBooks = (clone$baseBooksQuery)
+            ->orderByDesc('total_dipinjam')
+            ->orderByDesc('books.id')
+            ->take(12)
+            ->get();
+
+        $newArrivalBooks = (clone$baseBooksQuery)
+            ->orderByDesc('books.created_at')
+            ->orderByDesc('books.id')
+            ->take(12)
+            ->get();
+
+        $categories = Category::query()
+            ->with(['books' => function ($q) {$q->whereNull('books.deleted_at')->latest('books.id')->take(3);
+            }])
+            ->withCount(['books' => function ($q) {$q->whereNull('books.deleted_at');
+            }])
+            ->orderByDesc('books_count')
+            ->get();
+
+        $publishers = Publisher::query()
+            ->whereNull('deleted_at')
+            ->orderBy('nama_penerbit')
+            ->take(10)
+            ->get();
+
+        $ebooks = Ebook::query()
+            ->with(['book.authors', 'book.publisher'])
+            ->latest('id')
+            ->take(8)
+            ->get();
+
+        $activeLoansCount = 0;
+        $unpaidFinesTotal = 0.0;
+
+        if ($member) {$activeLoansCount = Loan::query()
+                ->where('id_member', $member->id)
+                ->where('status', 'aktif')
+                ->count();
+
+            $unpaidFinesTotal = (float) Fine::query()
+                ->join('detail_pengembalian', 'denda.id_detail_pengembalian', '=', 'detail_pengembalian.id')
+                ->join('detail_peminjaman', 'detail_pengembalian.id_detail_peminjaman', '=', 'detail_peminjaman.id')
+                ->join('peminjaman', 'detail_peminjaman.id_peminjaman', '=', 'peminjaman.id')
+                ->where('peminjaman.id_member', $member->id)
+                ->where('denda.status_pembayaran', '!=', 'Lunas')
+                ->selectRaw('COALESCE(SUM(GREATEST(0, denda.jumlah_denda - denda.jumlah_dibayar)), 0) as sisa')
+                ->value('sisa');
+        }
+
+        return view('member.dashboard', compact(
+            'member',
+            'search',
+            'selectedCategoryId',
+            'selectedPublisherId',
+            'filteredBooks',
+            'bestSellerBooks',
+            'newArrivalBooks',
+            'categories',
+            'publishers',
+            'ebooks',
+            'activeLoansCount',
+            'unpaidFinesTotal'
+        ));
     })->name('dashboard');
 
     Route::get('/books', [BookController::class, 'index'])->name('books.index');
