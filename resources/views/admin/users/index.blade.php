@@ -102,43 +102,9 @@
         }
     </style>
 
-    <!-- Tombol-tombol aksi dipindahkan ke kanan topbar menggunakan slot headerActions -->
+    <!-- Tombol aksi di kanan topbar dipusatkan ke Persetujuan Member & Arsip/Pulihkan Akun -->
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
-            @if ($isAdmin)
-                <!-- Tombol Tab Admin & Petugas (Hanya tampil untuk Admin) -->
-                <a
-                    id="link-tab-staff"
-                    href="{{ route('admin.users.index', ['tab' => 'staff', 'search' => $search]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider shadow-xs active:scale-[0.99] transition {{ $tab === 'staff' ? 'bg-indigo-600 text-white shadow-indigo-600/20 hover:bg-indigo-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                    </svg>
-                    <span>Admin & Petugas</span>
-                    <span id="badge-staff-total" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
-                        {{ $staffUsers->total() }}
-                    </span>
-                </a>
-
-                <!-- Tombol Tab Member -->
-                <a
-                    id="link-tab-member"
-                    href="{{ route('admin.users.index', ['tab' => 'member', 'search' => $search]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold uppercase tracking-wider shadow-xs active:scale-[0.99] transition {{ $tab === 'member' ? 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50' }}"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
-                    </svg>
-                    <span>Member</span>
-                    <span id="badge-member-total" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $tab === 'member' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700' }}">
-                        {{ $memberUsers->total() }}
-                    </span>
-                </a>
-
-                <div class="hidden sm:block sm:w-px sm:h-5 sm:bg-slate-300/60 sm:mx-0.5"></div>
-            @endif
-
             <!-- Tombol Pop-up Persetujuan Member -->
             <button
                 type="button"
@@ -536,6 +502,16 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                 </svg>
                                 <span>Tambah Petugas</span>
+                            </a>
+                        @else
+                            <a
+                                href="{{ route('admin.users.create-member') }}"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-xs hover:bg-emerald-700 active:scale-[0.99] transition"
+                            >
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                </svg>
+                                <span>Tambah Member</span>
                             </a>
                         @endif
                     </div>
@@ -941,18 +917,6 @@
                         const currentContainer = document.getElementById('users-table-container');
                         if (newContainer && currentContainer) {
                             currentContainer.innerHTML = newContainer.innerHTML;
-                        }
-
-                        const newStaffBadge = doc.getElementById('badge-staff-total');
-                        const currentStaffBadge = document.getElementById('badge-staff-total');
-                        if (newStaffBadge && currentStaffBadge) {
-                            currentStaffBadge.textContent = newStaffBadge.textContent;
-                        }
-
-                        const newMemberBadge = doc.getElementById('badge-member-total');
-                        const currentMemberBadge = document.getElementById('badge-member-total');
-                        if (newMemberBadge && currentMemberBadge) {
-                            currentMemberBadge.textContent = newMemberBadge.textContent;
                         }
 
                         bindActionForms();

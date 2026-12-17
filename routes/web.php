@@ -254,6 +254,11 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::delete('users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
     Route::post('users/{id}/restore', [AdminUserController::class, 'restore'])->name('admin.users.restore');
 
+    // Tambah Member Baru (Admin & Petugas)
+    Route::get('/users/create-member', [AdminUserController::class, 'createMember'])->name('admin.users.create-member');
+    Route::post('/users/store-member', [AdminUserController::class, 'storeMember'])->name('admin.users.store-member');
+    
+
     // Persetujuan Member Baru
     Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
     Route::post('member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('admin.member.approve');

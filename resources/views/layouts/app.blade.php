@@ -114,8 +114,8 @@
             ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
             ->implode('');
 
-        $userRole = $authUser?->role?->role ?? '';
-        $isStaffOrAdmin = in_array($userRole, ['admin', 'petugas']);
+        $userRole = strtolower(trim((string) ($authUser?->role?->role ?? '')));
+        $isStaffOrAdmin = in_array($userRole, ['admin', 'petugas'], true);
         $dashboardRoute = $userRole === 'petugas' ? route('petugas.dashboard') : route('admin.dashboard');
         $isDashboardActive = $userRole === 'petugas'
             ? request()->routeIs('petugas.dashboard')
@@ -123,6 +123,8 @@
 
         $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
         $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
+        $isUsersActive = request()->routeIs('admin.users.*');
+        $currentUserTab = request('tab', $userRole === 'petugas' ? 'member' : 'staff');
     @endphp
 
     <div id="app-shell" class="app-shell min-h-screen flex">
@@ -143,8 +145,7 @@
             </div>
 
             <!-- Navigation Links Sidebar -->
-            <div class="flex-1 overflow-y-auto py-5 px-3 space-y-1.5 text-sm font-medium scrollbar-thin scrollbar-thumb-slate-700 overflow-x-hidden"
-                x-data="{ circulationOpen: {{ $isCirculationActive ? 'true' : 'false' }}, masterOpen: {{ $isMasterActive ? 'true' : 'false' }} }">
+            <div class="flex-1 overflow-y-auto py-5 px-3 space-y-1.5 text-sm font-medium scrollbar-thin scrollbar-thumb-slate-700 overflow-x-hidden">
 
                 <!-- Dashboard -->
                 <a href="{{ $dashboardRoute }}" title="Dashboard"
@@ -181,8 +182,8 @@
                 </a>
 
                 <!-- Menu Sirkulasi (Accordion) -->
-                <div x-data="{ subOpen: {{ $isCirculationActive ? 'true' : 'false' }} }">
-                    <button type="button" @click="if(sidebarOpen) { subOpen = !subOpen }" title="Sirkulasi" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isCirculationActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
+                <div x-data="{ subOpen: @js($isCirculationActive) }">
+                    <button type="button" @click="if (!sidebarOpen) { sidebarOpen = true; subOpen = true; } else { subOpen = !subOpen; }" title="Sirkulasi" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer {{ $isCirculationActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 shrink-0 transition-transform duration-200 hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
@@ -201,8 +202,8 @@
                 </div>
 
                 <!-- Menu Master Data (Accordion) -->
-                <div x-data="{ subOpen: {{ $isMasterActive ? 'true' : 'false' }} }">
-                    <button type="button" @click="if(sidebarOpen) { subOpen = !subOpen }" title="Master Data" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isMasterActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
+                <div x-data="{ subOpen: @js($isMasterActive) }">
+                    <button type="button" @click="if (!sidebarOpen) { sidebarOpen = true; subOpen = true; } else { subOpen = !subOpen; }" title="Master Data" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer {{ $isMasterActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
                         <div class="flex items-center gap-3">
                             <svg class="w-5 h-5 shrink-0 transition-transform duration-200 hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
@@ -222,15 +223,39 @@
                 </div>
 
                 <!-- Menu Pengguna -->
-                <a href="{{ route('admin.users.index') }}" title="Pengguna" class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ request()->routeIs('admin.users.*') ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/30' : 'hover:bg-slate-800/80 hover:text-white text-slate-400 hover:translate-x-1' }}">
-                    @if(request()->routeIs('admin.users.*'))
-                    <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full"></span>
-                    @endif
-                    <svg class="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                    <span class="transition-opacity duration-300 whitespace-nowrap" :class="sidebarOpen ? 'opacity-100' : 'opacity-0 hidden'">Pengguna</span>
-                </a>
+                @if($userRole === 'admin')
+                    <div x-data="{ subOpen: @js($isUsersActive) }">
+                        <button type="button" @click="if (!sidebarOpen) { sidebarOpen = true; subOpen = true; } else { subOpen = !subOpen; }" title="Pengguna" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer {{ $isUsersActive ? 'bg-slate-800/90 text-white font-semibold shadow-inner' : 'hover:bg-slate-800/80 hover:text-white text-slate-400' }}">
+                            <div class="flex items-center gap-3">
+                                <svg class="w-5 h-5 shrink-0 transition-transform duration-200 hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                                </svg>
+                                <span class="transition-opacity duration-300 whitespace-nowrap" :class="sidebarOpen ? 'opacity-100' : 'opacity-0 hidden'">Pengguna</span>
+                            </div>
+                            <svg class="w-4 h-4 transition-transform duration-300 text-slate-500" :class="{ 'rotate-180': subOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24" x-show="sidebarOpen">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                        <div x-show="subOpen && sidebarOpen" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="pl-11 pt-1.5 space-y-1 text-xs">
+                            <a href="{{ route('admin.users.index', ['tab' => 'staff']) }}" class="block px-3 py-2 rounded-lg transition-all duration-150 {{ $isUsersActive && $currentUserTab === 'staff' ? 'text-blue-400 font-semibold bg-slate-800/80 shadow-xs' : 'text-slate-400 hover:text-white hover:bg-slate-800/40 hover:translate-x-1' }}">
+                                Petugas
+                            </a>
+                            <a href="{{ route('admin.users.index', ['tab' => 'member']) }}" class="block px-3 py-2 rounded-lg transition-all duration-150 {{ $isUsersActive && $currentUserTab === 'member' ? 'text-blue-400 font-semibold bg-slate-800/80 shadow-xs' : 'text-slate-400 hover:text-white hover:bg-slate-800/40 hover:translate-x-1' }}">
+                                Member
+                            </a>
+                        </div>
+                    </div>
+                @else
+                    <a href="{{ route('admin.users.index', ['tab' => 'member']) }}" title="Member" class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 {{ $isUsersActive ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/30' : 'hover:bg-slate-800/80 hover:text-white text-slate-400 hover:translate-x-1' }}">
+                        @if($isUsersActive)
+                        <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full"></span>
+                        @endif
+                        <svg class="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        <span class="transition-opacity duration-300 whitespace-nowrap" :class="sidebarOpen ? 'opacity-100' : 'opacity-0 hidden'">Member</span>
+                    </a>
+                @endif
             </div>
 
             <!-- User Footer di Sidebar -->
@@ -324,7 +349,7 @@
                             </div>
 
                             <div class="grid grid-cols-3 gap-3 text-center">
-                                <a href="{{ route('dashboard') }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-blue-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
+                                <a href="{{ $dashboardRoute }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-blue-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
                                     <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all duration-200 flex items-center justify-center shadow-xs">
                                         <svg class="w-5 h-5 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -352,13 +377,13 @@
                                 </a>
 
                                 @if($userRole === 'admin' || $userRole === 'petugas')
-                                <a href="{{ route('admin.users.index') }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-amber-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
+                                <a href="{{ route('admin.users.index', ['tab' => 'member']) }}" class="group p-3 rounded-xl bg-slate-50 hover:bg-amber-50 transition-all duration-200 flex flex-col items-center gap-2 hover:-translate-y-1 hover:shadow-md">
                                     <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-all duration-200 flex items-center justify-center shadow-xs">
                                         <svg class="w-5 h-5 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                                         </svg>
                                     </div>
-                                    <span class="text-[11px] font-semibold text-slate-700 group-hover:text-amber-600 truncate w-full">Pengguna</span>
+                                    <span class="text-[11px] font-semibold text-slate-700 group-hover:text-amber-600 truncate w-full">Member</span>
                                 </a>
                                 @endif
 
