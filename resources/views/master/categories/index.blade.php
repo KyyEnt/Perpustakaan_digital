@@ -28,14 +28,30 @@
         $initEditNama = old('nama_kategori', '');
         $successMessage = session('success');
 
-        $existingCategoryNames = isset($existingCategories)
-            ? collect($existingCategories)
-            : \App\Models\Category::pluck('nama_kategori');
+        $existingCategoryRecords = isset($existingCategories)
+            ? collect($existingCategories)->map(function ($item) {
+                if (is_array($item) || is_object($item)) {
+                    $arr = (array) $item;
+                    return [
+                        'id' => $arr['id'] ?? null,
+                        'name' => mb_strtolower(trim((string) ($arr['nama_kategori'] ?? $arr['name'] ?? ''))),
+                    ];
+                }
+                return [
+                    'id' => null,
+                    'name' => mb_strtolower(trim((string) $item)),
+                ];
+            })
+            : \App\Models\Category::select('id', 'nama_kategori')->get()->map(function ($cat) {
+                return [
+                    'id' => $cat->id,
+                    'name' => mb_strtolower(trim((string) $cat->nama_kategori)),
+                ];
+            });
 
-        $normalizedExistingCategories = $existingCategoryNames
-            ->map(fn ($name) => mb_strtolower(trim((string) $name)))
-            ->filter()
-            ->unique()
+        $normalizedExistingCategories = $existingCategoryRecords
+            ->filter(fn ($row) => $row['name'] !== '')
+            ->unique('name')
             ->values();
     @endphp
 
@@ -298,18 +314,10 @@
                     <button
                         id="btn-submit-create-category"
                         type="submit"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:bg-slate-400 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Kategori
                     </button>
-                </div>
-
-                {{-- Keterangan di bawah form jika kategori sudah ada --}}
-                <div
-                    id="category-duplicate-notice"
-                    class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-medium text-amber-800"
-                >
-                    Kategori ini sudah ada.
                 </div>
             </form>
         </div>
@@ -391,6 +399,7 @@
                         Batal
                     </button>
                     <button
+                        id="btn-submit-edit-category"
                         type="submit"
                         class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
@@ -406,9 +415,12 @@
             if (window.__categoryPageInitialized) return;
             window.__categoryPageInitialized = true;
 
-            function confirmFormSubmit(form, options) {
+            function confirmFormSubmit(form, options, onConfirmedCheck) {
                 if (typeof Swal === 'undefined') {
-                    if (confirm(options.fallbackText)) form.submit();
+                    if (confirm(options.fallbackText)) {
+                        if (typeof onConfirmedCheck === 'function' && !onConfirmedCheck()) return;
+                        form.submit();
+                    }
                     return;
                 }
 
@@ -423,6 +435,7 @@
                     cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        if (typeof onConfirmedCheck === 'function' && !onConfirmedCheck()) return;
                         form.submit();
                     }
                 });
@@ -436,8 +449,6 @@
                 const createInput = document.getElementById('create-nama-kategori');
                 const createError = document.getElementById('create-nama-kategori-error');
                 const createForm = document.getElementById('form-create-category');
-                const duplicateNotice = document.getElementById('category-duplicate-notice');
-                const submitCreateBtn = document.getElementById('btn-submit-create-category');
 
                 const editForm = document.getElementById('form-edit-category');
                 const editIdInput = document.getElementById('edit-category-id');
@@ -463,22 +474,22 @@
                     }
                 }
 
-                function checkDuplicateCategory() {
-                    if (!createInput || !duplicateNotice) return false;
-                    const raw = createInput.value.trim();
-                    const normalized = raw.toLowerCase();
-                    const isDuplicate = normalized !== '' && existingCategories.includes(normalized);
+                function isDuplicateCreateCategory() {
+                    if (!createInput) return false;
+                    const normalized = createInput.value.trim().toLowerCase();
+                    return normalized !== '' && existingCategories.some((item) => item.name === normalized);
+                }
 
-                    if (isDuplicate) {
-                        duplicateNotice.textContent = `Kategori "${raw}" sudah ada.`;
-                        duplicateNotice.classList.remove('hidden');
-                        if (submitCreateBtn) submitCreateBtn.disabled = true;
+                function isDuplicateEditCategory() {
+                    if (!editNamaInput) return false;
+                    const normalized = editNamaInput.value.trim().toLowerCase();
+                    const currentId = editIdInput ? String(editIdInput.value || '') : '';
+
+                    return normalized !== '' && existingCategories.some((item) => {
+                        if (item.name !== normalized) return false;
+                        if (currentId && item.id !== null && String(item.id) === currentId) return false;
                         return true;
-                    }
-
-                    duplicateNotice.classList.add('hidden');
-                    if (submitCreateBtn) submitCreateBtn.disabled = false;
-                    return false;
+                    });
                 }
 
                 function validateCategoryInput(inputEl, errorEl) {
@@ -502,9 +513,9 @@
 
                 function openCreateModal() {
                     if (!createModal) return;
+                    setFieldState(createInput, createError, '');
                     createModal.style.display = 'flex';
                     syncBodyScroll();
-                    checkDuplicateCategory();
                     if (createInput) setTimeout(() => createInput.focus(), 50);
                 }
 
@@ -610,19 +621,14 @@
                 if (createInput && !createInput.dataset.dupBound) {
                     createInput.dataset.dupBound = '1';
                     createInput.addEventListener('input', function () {
-                        if (createInput.value.trim() !== '') {
-                            setFieldState(createInput, createError, '');
-                        }
-                        checkDuplicateCategory();
+                        setFieldState(createInput, createError, '');
                     });
                 }
 
                 if (editNamaInput && !editNamaInput.dataset.errBound) {
                     editNamaInput.dataset.errBound = '1';
                     editNamaInput.addEventListener('input', function () {
-                        if (editNamaInput.value.trim() !== '') {
-                            setFieldState(editNamaInput, editError, '');
-                        }
+                        setFieldState(editNamaInput, editError, '');
                     });
                 }
 
@@ -673,17 +679,29 @@
                         if (!validateCategoryInput(createInput, createError)) {
                             return;
                         }
-                        if (checkDuplicateCategory()) {
-                            return;
-                        }
-                        confirmFormSubmit(createForm, {
-                            title: 'Simpan data kategori?',
-                            text: 'Pastikan nama kategori sudah benar.',
-                            icon: 'question',
-                            confirmColor: '#4f46e5',
-                            confirmText: 'Ya, Simpan',
-                            fallbackText: 'Simpan data kategori ini?'
-                        });
+                        confirmFormSubmit(
+                            createForm,
+                            {
+                                title: 'Simpan data kategori?',
+                                text: 'Pastikan nama kategori sudah benar.',
+                                icon: 'question',
+                                confirmColor: '#4f46e5',
+                                confirmText: 'Ya, Simpan',
+                                fallbackText: 'Simpan data kategori ini?'
+                            },
+                            function () {
+                                if (isDuplicateCreateCategory()) {
+                                    setFieldState(
+                                        createInput,
+                                        createError,
+                                        `Kategori "${createInput.value.trim()}" sudah ada.`
+                                    );
+                                    createInput.focus();
+                                    return false;
+                                }
+                                return true;
+                            }
+                        );
                     });
                 }
 
@@ -709,20 +727,34 @@
                         if (!validateCategoryInput(editNamaInput, editError)) {
                             return;
                         }
-                        confirmFormSubmit(editForm, {
-                            title: 'Simpan perubahan kategori?',
-                            text: 'Perubahan nama kategori akan disimpan.',
-                            icon: 'question',
-                            confirmColor: '#4f46e5',
-                            confirmText: 'Ya, Simpan',
-                            fallbackText: 'Simpan perubahan kategori ini?'
-                        });
+                        confirmFormSubmit(
+                            editForm,
+                            {
+                                title: 'Simpan perubahan kategori?',
+                                text: 'Perubahan nama kategori akan disimpan.',
+                                icon: 'question',
+                                confirmColor: '#4f46e5',
+                                confirmText: 'Ya, Simpan',
+                                fallbackText: 'Simpan perubahan kategori ini?'
+                            },
+                            function () {
+                                if (isDuplicateEditCategory()) {
+                                    setFieldState(
+                                        editNamaInput,
+                                        editError,
+                                        `Kategori "${editNamaInput.value.trim()}" sudah ada.`
+                                    );
+                                    editNamaInput.focus();
+                                    return false;
+                                }
+                                return true;
+                            }
+                        );
                     });
                 }
 
                 bindRowActions();
                 syncBodyScroll();
-                checkDuplicateCategory();
 
                 const flashSuccess = @json($successMessage);
                 if (flashSuccess && typeof Swal !== 'undefined') {

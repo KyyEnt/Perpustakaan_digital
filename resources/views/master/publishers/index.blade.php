@@ -29,14 +29,30 @@
         $initEditAlamat = old('alamat', '');
         $successMessage = session('success');
 
-        $existingPublisherAddresses = isset($existingAddresses)
-            ? collect($existingAddresses)
-            : \App\Models\Publisher::pluck('alamat');
+        $existingPublisherAddressRecords = isset($existingAddresses)
+            ? collect($existingAddresses)->map(function ($item) {
+                if (is_array($item) || is_object($item)) {
+                    $arr = (array) $item;
+                    return [
+                        'id' => $arr['id'] ?? null,
+                        'address' => mb_strtolower(trim((string) ($arr['alamat'] ?? $arr['address'] ?? ''))),
+                    ];
+                }
+                return [
+                    'id' => null,
+                    'address' => mb_strtolower(trim((string) $item)),
+                ];
+            })
+            : \App\Models\Publisher::select('id', 'alamat')->get()->map(function ($pub) {
+                return [
+                    'id' => $pub->id,
+                    'address' => mb_strtolower(trim((string) $pub->alamat)),
+                ];
+            });
 
-        $normalizedExistingAddresses = $existingPublisherAddresses
-            ->map(fn ($addr) => mb_strtolower(trim((string) $addr)))
-            ->filter()
-            ->unique()
+        $normalizedExistingAddresses = $existingPublisherAddressRecords
+            ->filter(fn ($row) => $row['address'] !== '')
+            ->unique('address')
             ->values();
     @endphp
 
@@ -321,18 +337,10 @@
                     <button
                         id="btn-submit-create-publisher"
                         type="submit"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:bg-slate-400 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Penerbit
                     </button>
-                </div>
-
-                {{-- Keterangan di bawah form jika alamat sudah ada --}}
-                <div
-                    id="publisher-address-duplicate-notice"
-                    class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-medium text-amber-800"
-                >
-                    Alamat penerbit ini sudah ada.
                 </div>
             </form>
         </div>
@@ -447,9 +455,12 @@
             if (window.__publisherPageInitialized) return;
             window.__publisherPageInitialized = true;
 
-            function confirmFormSubmit(form, options) {
+            function confirmFormSubmit(form, options, onConfirmedCheck) {
                 if (typeof Swal === 'undefined') {
-                    if (confirm(options.fallbackText)) form.submit();
+                    if (confirm(options.fallbackText)) {
+                        if (typeof onConfirmedCheck === 'function' && !onConfirmedCheck()) return;
+                        form.submit();
+                    }
                     return;
                 }
 
@@ -464,6 +475,7 @@
                     cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        if (typeof onConfirmedCheck === 'function' && !onConfirmedCheck()) return;
                         form.submit();
                     }
                 });
@@ -479,8 +491,6 @@
                 const createAlamatInput = document.getElementById('create-alamat-penerbit');
                 const createAlamatError = document.getElementById('create-alamat-penerbit-error');
                 const createForm = document.getElementById('form-create-publisher');
-                const duplicateAddressNotice = document.getElementById('publisher-address-duplicate-notice');
-                const submitCreateBtn = document.getElementById('btn-submit-create-publisher');
 
                 const editForm = document.getElementById('form-edit-publisher');
                 const editIdInput = document.getElementById('edit-publisher-id');
@@ -508,22 +518,22 @@
                     }
                 }
 
-                function checkDuplicateAddress() {
-                    if (!createAlamatInput || !duplicateAddressNotice) return false;
-                    const raw = createAlamatInput.value.trim();
-                    const normalized = raw.toLowerCase();
-                    const isDuplicate = normalized !== '' && existingAddresses.includes(normalized);
+                function isDuplicateCreateAddress() {
+                    if (!createAlamatInput) return false;
+                    const normalized = createAlamatInput.value.trim().toLowerCase();
+                    return normalized !== '' && existingAddresses.some((item) => item.address === normalized);
+                }
 
-                    if (isDuplicate) {
-                        duplicateAddressNotice.textContent = `Alamat "${raw}" sudah ada.`;
-                        duplicateAddressNotice.classList.remove('hidden');
-                        if (submitCreateBtn) submitCreateBtn.disabled = true;
+                function isDuplicateEditAddress() {
+                    if (!editAlamatInput) return false;
+                    const normalized = editAlamatInput.value.trim().toLowerCase();
+                    const currentId = editIdInput ? String(editIdInput.value || '') : '';
+
+                    return normalized !== '' && existingAddresses.some((item) => {
+                        if (item.address !== normalized) return false;
+                        if (currentId && item.id !== null && String(item.id) === currentId) return false;
                         return true;
-                    }
-
-                    duplicateAddressNotice.classList.add('hidden');
-                    if (submitCreateBtn) submitCreateBtn.disabled = false;
-                    return false;
+                    });
                 }
 
                 function validatePublisherForm(namaEl, namaErr, alamatEl, alamatErr) {
@@ -557,7 +567,6 @@
                 });
                 createAlamatInput?.addEventListener('input', () => {
                     if (createAlamatInput.value.trim() !== '') setFieldState(createAlamatInput, createAlamatError, '');
-                    checkDuplicateAddress();
                 });
                 editNamaInput?.addEventListener('input', () => {
                     if (editNamaInput.value.trim() !== '') setFieldState(editNamaInput, editNamaError, '');
@@ -576,9 +585,10 @@
 
                 function openCreateModal() {
                     if (!createModal) return;
+                    setFieldState(createNamaInput, createNamaError, '');
+                    setFieldState(createAlamatInput, createAlamatError, '');
                     createModal.style.display = 'flex';
                     syncBodyScroll();
-                    checkDuplicateAddress();
                     if (createNamaInput) setTimeout(() => createNamaInput.focus(), 50);
                 }
 
@@ -731,17 +741,29 @@
                         if (!validatePublisherForm(createNamaInput, createNamaError, createAlamatInput, createAlamatError)) {
                             return;
                         }
-                        if (checkDuplicateAddress()) {
-                            return;
-                        }
-                        confirmFormSubmit(createForm, {
-                            title: 'Simpan data penerbit?',
-                            text: 'Pastikan nama dan alamat penerbit sudah benar.',
-                            icon: 'question',
-                            confirmColor: '#4f46e5',
-                            confirmText: 'Ya, Simpan',
-                            fallbackText: 'Simpan data penerbit ini?'
-                        });
+                        confirmFormSubmit(
+                            createForm,
+                            {
+                                title: 'Simpan data penerbit?',
+                                text: 'Pastikan nama dan alamat penerbit sudah benar.',
+                                icon: 'question',
+                                confirmColor: '#4f46e5',
+                                confirmText: 'Ya, Simpan',
+                                fallbackText: 'Simpan data penerbit ini?'
+                            },
+                            function () {
+                                if (isDuplicateCreateAddress()) {
+                                    setFieldState(
+                                        createAlamatInput,
+                                        createAlamatError,
+                                        `Alamat "${createAlamatInput.value.trim()}" sudah ada.`
+                                    );
+                                    createAlamatInput.focus();
+                                    return false;
+                                }
+                                return true;
+                            }
+                        );
                     });
                 }
 
@@ -767,20 +789,34 @@
                         if (!validatePublisherForm(editNamaInput, editNamaError, editAlamatInput, editAlamatError)) {
                             return;
                         }
-                        confirmFormSubmit(editForm, {
-                            title: 'Simpan perubahan penerbit?',
-                            text: 'Perubahan data penerbit akan disimpan.',
-                            icon: 'question',
-                            confirmColor: '#4f46e5',
-                            confirmText: 'Ya, Simpan',
-                            fallbackText: 'Simpan perubahan penerbit ini?'
-                        });
+                        confirmFormSubmit(
+                            editForm,
+                            {
+                                title: 'Simpan perubahan penerbit?',
+                                text: 'Perubahan data penerbit akan disimpan.',
+                                icon: 'question',
+                                confirmColor: '#4f46e5',
+                                confirmText: 'Ya, Simpan',
+                                fallbackText: 'Simpan perubahan penerbit ini?'
+                            },
+                            function () {
+                                if (isDuplicateEditAddress()) {
+                                    setFieldState(
+                                        editAlamatInput,
+                                        editAlamatError,
+                                        `Alamat "${editAlamatInput.value.trim()}" sudah ada.`
+                                    );
+                                    editAlamatInput.focus();
+                                    return false;
+                                }
+                                return true;
+                            }
+                        );
                     });
                 }
 
                 bindRowActions();
                 syncBodyScroll();
-                checkDuplicateAddress();
 
                 const flashSuccess = @json($successMessage);
                 if (flashSuccess && typeof Swal !== 'undefined') {
