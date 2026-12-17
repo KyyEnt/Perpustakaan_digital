@@ -17,6 +17,7 @@ class Publisher extends Model
 
     protected $fillable = [
         'nama_penerbit',
+        'alamat',
     ];
 
     public function books(): HasMany

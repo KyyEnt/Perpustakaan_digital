@@ -29,6 +29,16 @@
         $initEditNamaRak = old('nama_rak', '');
         $initEditDeskripsiLokasi = old('deskripsi_lokasi', '');
         $successMessage = session('success');
+
+        $existingRackCodeList = isset($existingRackCodes)
+            ? collect($existingRackCodes)
+            : (isset($existingCodes) ? collect($existingCodes) : \App\Models\Rack::pluck('kode_rak'));
+
+        $normalizedExistingRackCodes = $existingRackCodeList
+            ->map(fn ($code) => strtoupper(trim((string) $code)))
+            ->filter()
+            ->unique()
+            ->values();
     @endphp
 
     <style>
@@ -113,8 +123,8 @@
         }
     </style>
 
-    <div class="py-8">
-        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 sm:py-8">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($successMessage)
                 <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
@@ -122,11 +132,11 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white shadow-xs rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
-                <div class="p-6 space-y-4">
-                    <form id="form-search-rack" method="GET" action="{{ route('racks.index') }}" class="flex gap-2">
+                <div class="p-4 sm:p-6 space-y-4">
+                    <form id="form-search-rack" method="GET" action="{{ route('racks.index') }}" class="flex flex-col sm:flex-row gap-2">
                         <x-text-input
                             id="input-search-rack"
                             type="text"
@@ -136,7 +146,7 @@
                             class="w-full sm:w-80 rounded-xl"
                             autocomplete="off"
                         />
-                        <x-secondary-button id="btn-search-rack" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-rack" type="submit" class="rounded-xl justify-center shrink-0">Cari</x-secondary-button>
                     </form>
 
                     <div id="table-wrapper-rack" class="space-y-4">
@@ -155,7 +165,7 @@
                                     @if ($racks->count() > 0)
                                         @foreach ($racks as $index => $rack)
                                             <tr class="hover:bg-slate-50/70 transition-colors align-top">
-                                                <td class="px-4 py-3 text-gray-500">{{ $racks->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ $racks->firstItem() + $index }}</td>
                                                 <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">{{ $rack->kode_rak }}</td>
                                                 <td class="px-4 py-3 font-medium text-slate-900">{{ $rack->nama_rak }}</td>
                                                 <td class="px-4 py-3 text-slate-600 whitespace-normal break-words max-w-md leading-relaxed">{{ $rack->deskripsi_lokasi ?: '-' }}</td>
@@ -229,10 +239,10 @@
         aria-modal="true"
         aria-labelledby="modal-create-rack-title"
     >
-        <div class="w-full max-w-xl my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-xl my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -244,7 +254,7 @@
                             Tambah Rak Buku Baru
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Lengkapi kode, nama, dan lokasi rak penyimpanan buku.
+                            Kode rak dibuat otomatis (<span class="font-mono font-semibold text-slate-700">RK-XXX-001</span>); field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -261,49 +271,52 @@
                 </button>
             </div>
 
-            <form id="form-create-rack" method="POST" action="{{ route('racks.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-rack" method="POST" action="{{ route('racks.store') }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
-                @if ($initCreateOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label for="create-kode-rak" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                            Kode Rak
-                        </label>
-                        <input
-                            id="create-kode-rak"
-                            type="text"
-                            name="kode_rak"
-                            value="{{ $modalType === 'create' ? old('kode_rak') : '' }}"
-                            placeholder="Mis. RK-A1"
-                            class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                            required
-                        />
-                    </div>
-
-                    <div>
                         <label for="create-nama-rak" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                            Nama Rak
+                            Nama Rak <span class="text-rose-600">*</span>
                         </label>
                         <input
                             id="create-nama-rak"
                             type="text"
                             name="nama_rak"
                             value="{{ $modalType === 'create' ? old('nama_rak') : '' }}"
-                            placeholder="Nama rak"
+                            placeholder="Contoh: Buku Cerita"
                             class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                            required
                         />
+                        <p
+                            id="create-nama-rak-error"
+                            class="{{ ($initCreateOpen && $errors->has('nama_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                        >
+                            {{ ($initCreateOpen && $errors->has('nama_rak')) ? $errors->first('nama_rak') : 'Nama rak wajib diisi.' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="create-kode-rak" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                            Kode Rak (Otomatis) <span class="text-rose-600">*</span>
+                        </label>
+                        <input
+                            id="create-kode-rak"
+                            type="text"
+                            name="kode_rak"
+                            value="{{ $modalType === 'create' ? old('kode_rak') : '' }}"
+                            placeholder="Otomatis terisi saat nama rak diinput"
+                            readonly
+                            aria-readonly="true"
+                            tabindex="-1"
+                            class="w-full rounded-xl border-slate-200 bg-slate-100 text-slate-700 shadow-xs text-sm font-mono cursor-not-allowed select-all focus:border-slate-200 focus:ring-0"
+                        />
+                        <p
+                            id="create-kode-rak-error"
+                            class="{{ ($initCreateOpen && $errors->has('kode_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                        >
+                            {{ ($initCreateOpen && $errors->has('kode_rak')) ? $errors->first('kode_rak') : 'Kode rak otomatis belum terbentuk, isi nama rak terlebih dahulu.' }}
+                        </p>
                     </div>
                 </div>
 
@@ -318,9 +331,15 @@
                         placeholder="Deskripsi lokasi (opsional), misalnya gedung, lantai, area, atau catatan detail..."
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm leading-relaxed resize-y"
                     >{{ $modalType === 'create' ? old('deskripsi_lokasi') : '' }}</textarea>
+                    <p
+                        id="create-deskripsi-lokasi-error"
+                        class="{{ ($initCreateOpen && $errors->has('deskripsi_lokasi')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('deskripsi_lokasi')) ? $errors->first('deskripsi_lokasi') : '' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-create-rack-cancel"
@@ -330,7 +349,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Rak
                     </button>
@@ -348,10 +367,10 @@
         aria-modal="true"
         aria-labelledby="modal-edit-rack-title"
     >
-        <div class="w-full max-w-xl my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-xl my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -363,7 +382,7 @@
                             Edit Data Rak Buku
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Perbarui informasi rak buku lalu simpan perubahan.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -380,41 +399,36 @@
                 </button>
             </div>
 
-            <form id="form-edit-rack" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-edit-rack" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="_modal_type" value="edit">
                 <input type="hidden" id="edit-rack-id" name="_edit_id" value="{{ $initEditId }}">
                 <input type="hidden" id="edit-rack-action" name="_edit_action" value="{{ $initEditAction }}">
 
-                @if ($initEditOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="edit-kode-rak" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                            Kode Rak
+                            Kode Rak <span class="text-rose-600">*</span>
                         </label>
                         <input
                             id="edit-kode-rak"
                             type="text"
                             name="kode_rak"
                             value="{{ $initEditKodeRak }}"
-                            class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                            required
+                            class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm font-mono"
                         />
+                        <p
+                            id="edit-kode-rak-error"
+                            class="{{ ($initEditOpen && $errors->has('kode_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                        >
+                            {{ ($initEditOpen && $errors->has('kode_rak')) ? $errors->first('kode_rak') : 'Kode rak wajib diisi.' }}
+                        </p>
                     </div>
 
                     <div>
                         <label for="edit-nama-rak" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                            Nama Rak
+                            Nama Rak <span class="text-rose-600">*</span>
                         </label>
                         <input
                             id="edit-nama-rak"
@@ -422,8 +436,13 @@
                             name="nama_rak"
                             value="{{ $initEditNamaRak }}"
                             class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                            required
                         />
+                        <p
+                            id="edit-nama-rak-error"
+                            class="{{ ($initEditOpen && $errors->has('nama_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                        >
+                            {{ ($initEditOpen && $errors->has('nama_rak')) ? $errors->first('nama_rak') : 'Nama rak wajib diisi.' }}
+                        </p>
                     </div>
                 </div>
 
@@ -438,9 +457,15 @@
                         placeholder="Deskripsi lokasi (opsional), misalnya gedung, lantai, area, atau catatan detail..."
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm leading-relaxed resize-y"
                     >{{ $initEditDeskripsiLokasi }}</textarea>
+                    <p
+                        id="edit-deskripsi-lokasi-error"
+                        class="{{ ($initEditOpen && $errors->has('deskripsi_lokasi')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('deskripsi_lokasi')) ? $errors->first('deskripsi_lokasi') : '' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-edit-rack-cancel"
@@ -450,7 +475,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Perubahan
                     </button>
@@ -486,38 +511,162 @@
                 });
             }
 
-            function cleanupBeforeCache() {
-                clearTimeout(window.__rackSearchTimer);
-                if (window.__rackSearchController) {
-                    window.__rackSearchController.abort();
-                }
-                const createModal = document.getElementById('modal-create-rack');
-                const editModal = document.getElementById('modal-edit-rack');
-                if (createModal) createModal.style.display = 'none';
-                if (editModal) editModal.style.display = 'none';
-                document.documentElement.style.overflow = '';
-                document.body.style.overflow = '';
-
-                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
-                    Swal.close();
-                }
-            }
-
             function initRackPage() {
                 const createModal = document.getElementById('modal-create-rack');
                 const editModal = document.getElementById('modal-edit-rack');
                 if (!createModal && !editModal) return;
 
                 const createKodeInput = document.getElementById('create-kode-rak');
+                const createKodeError = document.getElementById('create-kode-rak-error');
+                const createNamaInput = document.getElementById('create-nama-rak');
+                const createNamaError = document.getElementById('create-nama-rak-error');
                 const createForm = document.getElementById('form-create-rack');
+
                 const editForm = document.getElementById('form-edit-rack');
                 const editIdInput = document.getElementById('edit-rack-id');
                 const editActionInput = document.getElementById('edit-rack-action');
                 const editKodeInput = document.getElementById('edit-kode-rak');
+                const editKodeError = document.getElementById('edit-kode-rak-error');
                 const editNamaInput = document.getElementById('edit-nama-rak');
+                const editNamaError = document.getElementById('edit-nama-rak-error');
                 const editLokasiInput = document.getElementById('edit-deskripsi-lokasi');
+
                 const searchForm = document.getElementById('form-search-rack');
                 const searchInput = document.getElementById('input-search-rack');
+                const existingRackCodes = @json($normalizedExistingRackCodes);
+
+                function extractThreeLetterInitial(namaRak) {
+                    const words = String(namaRak || '')
+                        .replace(/[^a-zA-Z\s]/g, ' ')
+                        .trim()
+                        .toUpperCase()
+                        .split(/\s+/)
+                        .filter(Boolean);
+
+                    if (words.length === 0) return '';
+
+                    if (words.length === 1) {
+                        return words[0].slice(0, 3).padEnd(3, 'X');
+                    }
+
+                    if (words.length === 2) {
+                        const w1 = words[0];
+                        const w2 = words[1];
+                        const c1 = w1.slice(0, 1);
+                        const c2 = w2.slice(0, 1);
+                        const c3 = w2.length >= 3
+                            ? w2.slice(2, 3)
+                            : (w2.length >= 2 ? w2.slice(1, 2) : w1.slice(1, 2));
+                        return (c1 + c2 + c3).slice(0, 3).padEnd(3, 'X');
+                    }
+
+                    return words
+                        .slice(0, 3)
+                        .map((w) => w.slice(0, 1))
+                        .join('')
+                        .padEnd(3, 'X');
+                }
+
+                function getAllKnownRackCodes() {
+                    const codes = new Set(existingRackCodes.map((c) => String(c).toUpperCase()));
+                    document.querySelectorAll('#tbody-rack tr td:nth-child(2)').forEach((td) => {
+                        const val = td.textContent.trim().toUpperCase();
+                        if (val) codes.add(val);
+                    });
+                    return Array.from(codes);
+                }
+
+                function generateRackCodeFromName() {
+                    if (!createKodeInput || !createNamaInput) return;
+
+                    const initials = extractThreeLetterInitial(createNamaInput.value);
+                    if (!initials) {
+                        createKodeInput.value = '';
+                        return;
+                    }
+
+                    const prefix = `RK-${initials}-`;
+                    const allCodes = getAllKnownRackCodes();
+                    let maxNumber = 0;
+
+                    allCodes.forEach((code) => {
+                        const regex = new RegExp(`^RK-${initials}-(\\d+)$`, 'i');
+                        const match = code.match(regex);
+                        if (match) {
+                            const num = parseInt(match[1], 10);
+                            if (!Number.isNaN(num) && num > maxNumber) {
+                                maxNumber = num;
+                            }
+                        }
+                    });
+
+                    const nextNum = maxNumber + 1;
+                    createKodeInput.value = `${prefix}${String(nextNum).padStart(3, '0')}`;
+                    setFieldState(createKodeInput, createKodeError, '', true);
+                }
+
+                function setFieldState(inputEl, errorEl, message, isReadonlyField = false) {
+                    if (!inputEl || !errorEl) return;
+                    if (message) {
+                        errorEl.textContent = message;
+                        errorEl.classList.remove('hidden');
+                        inputEl.classList.remove('border-gray-300', 'border-slate-200');
+                        inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                    } else {
+                        errorEl.classList.add('hidden');
+                        inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                        if (isReadonlyField) {
+                            inputEl.classList.add('border-slate-200');
+                        } else {
+                            inputEl.classList.add('border-gray-300', 'focus:border-indigo-500', 'focus:ring-indigo-500');
+                        }
+                    }
+                }
+
+                function validateRackForm(kodeEl, kodeErr, namaEl, namaErr, isCreate = false) {
+                    let firstInvalid = null;
+                    const kodeVal = kodeEl ? kodeEl.value.trim() : '';
+                    const namaVal = namaEl ? namaEl.value.trim() : '';
+
+                    if (namaVal === '') {
+                        setFieldState(namaEl, namaErr, 'Nama rak wajib diisi.');
+                        if (!firstInvalid) firstInvalid = namaEl;
+                    } else {
+                        setFieldState(namaEl, namaErr, '');
+                    }
+
+                    if (kodeVal === '') {
+                        setFieldState(
+                            kodeEl,
+                            kodeErr,
+                            isCreate ? 'Kode rak otomatis belum terbentuk.' : 'Kode rak wajib diisi.',
+                            isCreate
+                        );
+                        if (!firstInvalid) firstInvalid = namaEl || kodeEl;
+                    } else {
+                        setFieldState(kodeEl, kodeErr, '', isCreate);
+                    }
+
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                        return false;
+                    }
+                    return true;
+                }
+
+                createNamaInput?.addEventListener('input', () => {
+                    if (createNamaInput.value.trim() !== '') {
+                        setFieldState(createNamaInput, createNamaError, '');
+                    }
+                    generateRackCodeFromName();
+                });
+
+                editKodeInput?.addEventListener('input', () => {
+                    if (editKodeInput.value.trim() !== '') setFieldState(editKodeInput, editKodeError, '');
+                });
+                editNamaInput?.addEventListener('input', () => {
+                    if (editNamaInput.value.trim() !== '') setFieldState(editNamaInput, editNamaError, '');
+                });
 
                 function syncBodyScroll() {
                     const isCreateVisible = createModal && createModal.style.display !== 'none';
@@ -529,9 +678,10 @@
 
                 function openCreateModal() {
                     if (!createModal) return;
+                    generateRackCodeFromName();
                     createModal.style.display = 'flex';
                     syncBodyScroll();
-                    if (createKodeInput) setTimeout(() => createKodeInput.focus(), 50);
+                    if (createNamaInput) setTimeout(() => createNamaInput.focus(), 50);
                 }
 
                 function closeCreateModal() {
@@ -555,9 +705,12 @@
                     if (editNamaInput) editNamaInput.value = nama;
                     if (editLokasiInput) editLokasiInput.value = lokasi;
 
+                    setFieldState(editKodeInput, editKodeError, '');
+                    setFieldState(editNamaInput, editNamaError, '');
+
                     editModal.style.display = 'flex';
                     syncBodyScroll();
-                    if (editKodeInput) setTimeout(() => editKodeInput.focus(), 50);
+                    if (editNamaInput) setTimeout(() => editNamaInput.focus(), 50);
                 }
 
                 function closeEditModal() {
@@ -679,6 +832,10 @@
                     createForm.dataset.bound = '1';
                     createForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        generateRackCodeFromName();
+                        if (!validateRackForm(createKodeInput, createKodeError, createNamaInput, createNamaError, true)) {
+                            return;
+                        }
                         confirmFormSubmit(createForm, {
                             title: 'Simpan data rak?',
                             text: 'Pastikan kode dan nama rak sudah benar.',
@@ -709,6 +866,9 @@
                     editForm.dataset.bound = '1';
                     editForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validateRackForm(editKodeInput, editKodeError, editNamaInput, editNamaError, false)) {
+                            return;
+                        }
                         confirmFormSubmit(editForm, {
                             title: 'Simpan perubahan rak?',
                             text: 'Perubahan data rak buku akan disimpan.',
@@ -722,6 +882,7 @@
 
                 bindRowActions();
                 syncBodyScroll();
+                generateRackCodeFromName();
 
                 const flashSuccess = @json($successMessage);
                 if (flashSuccess && typeof Swal !== 'undefined') {
@@ -746,9 +907,7 @@
                 }
             });
 
-            document.addEventListener('turbo:load', initRackPage);
             document.addEventListener('DOMContentLoaded', initRackPage);
-            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
         })();
     </script>
 </x-app-layout>

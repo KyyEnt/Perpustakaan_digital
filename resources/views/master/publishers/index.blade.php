@@ -26,7 +26,18 @@
         $initEditId = old('_edit_id', '');
         $initEditAction = old('_edit_action', '');
         $initEditNama = old('nama_penerbit', '');
+        $initEditAlamat = old('alamat', '');
         $successMessage = session('success');
+
+        $existingPublisherAddresses = isset($existingAddresses)
+            ? collect($existingAddresses)
+            : \App\Models\Publisher::pluck('alamat');
+
+        $normalizedExistingAddresses = $existingPublisherAddresses
+            ->map(fn ($addr) => mb_strtolower(trim((string) $addr)))
+            ->filter()
+            ->unique()
+            ->values();
     @endphp
 
     <style>
@@ -111,8 +122,8 @@
         }
     </style>
 
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 sm:py-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($successMessage)
                 <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
@@ -120,21 +131,21 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white shadow-xs rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
-                <div class="p-6 space-y-4">
-                    <form id="form-search-publisher" method="GET" action="{{ route('publishers.index') }}" class="flex gap-2">
+                <div class="p-4 sm:p-6 space-y-4">
+                    <form id="form-search-publisher" method="GET" action="{{ route('publishers.index') }}" class="flex flex-col sm:flex-row gap-2">
                         <x-text-input
                             id="input-search-publisher"
                             type="text"
                             name="search"
                             value="{{ request('search') }}"
-                            placeholder="Cari nama penerbit..."
-                            class="w-full sm:w-72 rounded-xl"
+                            placeholder="Cari nama atau alamat penerbit..."
+                            class="w-full sm:w-80 rounded-xl"
                             autocomplete="off"
                         />
-                        <x-secondary-button id="btn-search-publisher" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-publisher" type="submit" class="rounded-xl justify-center shrink-0">Cari</x-secondary-button>
                     </form>
 
                     <div id="table-wrapper-publisher" class="space-y-4">
@@ -142,8 +153,9 @@
                             <table class="min-w-full divide-y divide-gray-200 text-sm">
                                 <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
                                     <tr>
-                                        <th class="px-4 py-3 text-left w-16">#</th>
+                                        <th class="px-4 py-3 text-left w-14">#</th>
                                         <th class="px-4 py-3 text-left">Nama Penerbit</th>
+                                        <th class="px-4 py-3 text-left">Alamat</th>
                                         <th class="px-4 py-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
@@ -151,8 +163,9 @@
                                     @if ($publishers->count() > 0)
                                         @foreach ($publishers as $index => $publisher)
                                             <tr class="hover:bg-slate-50/70 transition-colors">
-                                                <td class="px-4 py-3 text-gray-500">{{ $publishers->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ $publishers->firstItem() + $index }}</td>
                                                 <td class="px-4 py-3 font-medium text-slate-900">{{ $publisher->nama_penerbit }}</td>
+                                                <td class="px-4 py-3 text-slate-600">{{ $publisher->alamat ?? '-' }}</td>
                                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                                     <div class="inline-flex items-center justify-end gap-1.5">
                                                         <button
@@ -163,6 +176,7 @@
                                                             data-id="{{ $publisher->id }}"
                                                             data-action="{{ route('publishers.update', $publisher) }}"
                                                             data-nama="{{ $publisher->nama_penerbit }}"
+                                                            data-alamat="{{ $publisher->alamat }}"
                                                         >
                                                             <svg class="anim-publisher-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
@@ -190,7 +204,7 @@
                                         @endforeach
                                     @else
                                         <tr>
-                                            <td colspan="3" class="px-4 py-6 text-center text-gray-500">
+                                            <td colspan="4" class="px-4 py-6 text-center text-gray-500">
                                                 Belum ada data penerbit.
                                             </td>
                                         </tr>
@@ -221,10 +235,10 @@
         aria-modal="true"
         aria-labelledby="modal-create-publisher-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -236,7 +250,7 @@
                             Tambah Penerbit Baru
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Masukkan nama penerbit untuk ditambahkan ke data master.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -253,23 +267,13 @@
                 </button>
             </div>
 
-            <form id="form-create-publisher" method="POST" action="{{ route('publishers.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-publisher" method="POST" action="{{ route('publishers.store') }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
-                @if ($initCreateOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="create-nama-penerbit" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Penerbit
+                        Nama Penerbit <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="create-nama-penerbit"
@@ -278,11 +282,35 @@
                         value="{{ $modalType === 'create' ? old('nama_penerbit') : '' }}"
                         placeholder="Nama penerbit baru..."
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="create-nama-penerbit-error"
+                        class="{{ ($initCreateOpen && $errors->has('nama_penerbit')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('nama_penerbit')) ? $errors->first('nama_penerbit') : 'Nama penerbit wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div>
+                    <label for="create-alamat-penerbit" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Alamat Penerbit (Unique) <span class="text-rose-600">*</span>
+                    </label>
+                    <textarea
+                        id="create-alamat-penerbit"
+                        name="alamat"
+                        rows="2"
+                        placeholder="Alamat unik penerbit..."
+                        class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
+                    >{{ $modalType === 'create' ? old('alamat') : '' }}</textarea>
+                    <p
+                        id="create-alamat-penerbit-error"
+                        class="{{ ($initCreateOpen && $errors->has('alamat')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('alamat')) ? $errors->first('alamat') : 'Alamat penerbit wajib diisi.' }}
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-create-publisher-cancel"
@@ -291,11 +319,20 @@
                         Batal
                     </button>
                     <button
+                        id="btn-submit-create-publisher"
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:bg-slate-400 transition cursor-pointer"
                     >
                         Simpan Penerbit
                     </button>
+                </div>
+
+                {{-- Keterangan di bawah form jika alamat sudah ada --}}
+                <div
+                    id="publisher-address-duplicate-notice"
+                    class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-medium text-amber-800"
+                >
+                    Alamat penerbit ini sudah ada.
                 </div>
             </form>
         </div>
@@ -310,10 +347,10 @@
         aria-modal="true"
         aria-labelledby="modal-edit-publisher-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -325,7 +362,7 @@
                             Edit Data Penerbit
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Perbarui nama penerbit lalu simpan perubahan.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -342,26 +379,16 @@
                 </button>
             </div>
 
-            <form id="form-edit-publisher" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-edit-publisher" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="_modal_type" value="edit">
                 <input type="hidden" id="edit-publisher-id" name="_edit_id" value="{{ $initEditId }}">
                 <input type="hidden" id="edit-publisher-action" name="_edit_action" value="{{ $initEditAction }}">
 
-                @if ($initEditOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="edit-nama-penerbit" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Penerbit
+                        Nama Penerbit <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="edit-nama-penerbit"
@@ -369,11 +396,34 @@
                         name="nama_penerbit"
                         value="{{ $initEditNama }}"
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="edit-nama-penerbit-error"
+                        class="{{ ($initEditOpen && $errors->has('nama_penerbit')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('nama_penerbit')) ? $errors->first('nama_penerbit') : 'Nama penerbit wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div>
+                    <label for="edit-alamat-penerbit" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Alamat Penerbit (Unique) <span class="text-rose-600">*</span>
+                    </label>
+                    <textarea
+                        id="edit-alamat-penerbit"
+                        name="alamat"
+                        rows="2"
+                        class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
+                    >{{ $initEditAlamat }}</textarea>
+                    <p
+                        id="edit-alamat-penerbit-error"
+                        class="{{ ($initEditOpen && $errors->has('alamat')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('alamat')) ? $errors->first('alamat') : 'Alamat penerbit wajib diisi.' }}
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-edit-publisher-cancel"
@@ -383,7 +433,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Perubahan
                     </button>
@@ -419,36 +469,102 @@
                 });
             }
 
-            function cleanupBeforeCache() {
-                clearTimeout(window.__publisherSearchTimer);
-                if (window.__publisherSearchController) {
-                    window.__publisherSearchController.abort();
-                }
-                const createModal = document.getElementById('modal-create-publisher');
-                const editModal = document.getElementById('modal-edit-publisher');
-                if (createModal) createModal.style.display = 'none';
-                if (editModal) editModal.style.display = 'none';
-                document.documentElement.style.overflow = '';
-                document.body.style.overflow = '';
-
-                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
-                    Swal.close();
-                }
-            }
-
             function initPublisherPage() {
                 const createModal = document.getElementById('modal-create-publisher');
                 const editModal = document.getElementById('modal-edit-publisher');
                 if (!createModal && !editModal) return;
 
-                const createInput = document.getElementById('create-nama-penerbit');
+                const createNamaInput = document.getElementById('create-nama-penerbit');
+                const createNamaError = document.getElementById('create-nama-penerbit-error');
+                const createAlamatInput = document.getElementById('create-alamat-penerbit');
+                const createAlamatError = document.getElementById('create-alamat-penerbit-error');
                 const createForm = document.getElementById('form-create-publisher');
+                const duplicateAddressNotice = document.getElementById('publisher-address-duplicate-notice');
+                const submitCreateBtn = document.getElementById('btn-submit-create-publisher');
+
                 const editForm = document.getElementById('form-edit-publisher');
                 const editIdInput = document.getElementById('edit-publisher-id');
                 const editActionInput = document.getElementById('edit-publisher-action');
                 const editNamaInput = document.getElementById('edit-nama-penerbit');
+                const editNamaError = document.getElementById('edit-nama-penerbit-error');
+                const editAlamatInput = document.getElementById('edit-alamat-penerbit');
+                const editAlamatError = document.getElementById('edit-alamat-penerbit-error');
+
                 const searchForm = document.getElementById('form-search-publisher');
                 const searchInput = document.getElementById('input-search-publisher');
+                const existingAddresses = @json($normalizedExistingAddresses);
+
+                function setFieldState(inputEl, errorEl, message) {
+                    if (!inputEl || !errorEl) return;
+                    if (message) {
+                        errorEl.textContent = message;
+                        errorEl.classList.remove('hidden');
+                        inputEl.classList.remove('border-gray-300');
+                        inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                    } else {
+                        errorEl.classList.add('hidden');
+                        inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                        inputEl.classList.add('border-gray-300', 'focus:border-indigo-500', 'focus:ring-indigo-500');
+                    }
+                }
+
+                function checkDuplicateAddress() {
+                    if (!createAlamatInput || !duplicateAddressNotice) return false;
+                    const raw = createAlamatInput.value.trim();
+                    const normalized = raw.toLowerCase();
+                    const isDuplicate = normalized !== '' && existingAddresses.includes(normalized);
+
+                    if (isDuplicate) {
+                        duplicateAddressNotice.textContent = `Alamat "${raw}" sudah ada.`;
+                        duplicateAddressNotice.classList.remove('hidden');
+                        if (submitCreateBtn) submitCreateBtn.disabled = true;
+                        return true;
+                    }
+
+                    duplicateAddressNotice.classList.add('hidden');
+                    if (submitCreateBtn) submitCreateBtn.disabled = false;
+                    return false;
+                }
+
+                function validatePublisherForm(namaEl, namaErr, alamatEl, alamatErr) {
+                    let firstInvalid = null;
+                    const namaVal = namaEl ? namaEl.value.trim() : '';
+                    const alamatVal = alamatEl ? alamatEl.value.trim() : '';
+
+                    if (namaVal === '') {
+                        setFieldState(namaEl, namaErr, 'Nama penerbit wajib diisi.');
+                        if (!firstInvalid) firstInvalid = namaEl;
+                    } else {
+                        setFieldState(namaEl, namaErr, '');
+                    }
+
+                    if (alamatVal === '') {
+                        setFieldState(alamatEl, alamatErr, 'Alamat penerbit wajib diisi.');
+                        if (!firstInvalid) firstInvalid = alamatEl;
+                    } else {
+                        setFieldState(alamatEl, alamatErr, '');
+                    }
+
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                        return false;
+                    }
+                    return true;
+                }
+
+                createNamaInput?.addEventListener('input', () => {
+                    if (createNamaInput.value.trim() !== '') setFieldState(createNamaInput, createNamaError, '');
+                });
+                createAlamatInput?.addEventListener('input', () => {
+                    if (createAlamatInput.value.trim() !== '') setFieldState(createAlamatInput, createAlamatError, '');
+                    checkDuplicateAddress();
+                });
+                editNamaInput?.addEventListener('input', () => {
+                    if (editNamaInput.value.trim() !== '') setFieldState(editNamaInput, editNamaError, '');
+                });
+                editAlamatInput?.addEventListener('input', () => {
+                    if (editAlamatInput.value.trim() !== '') setFieldState(editAlamatInput, editAlamatError, '');
+                });
 
                 function syncBodyScroll() {
                     const isCreateVisible = createModal && createModal.style.display !== 'none';
@@ -462,7 +578,8 @@
                     if (!createModal) return;
                     createModal.style.display = 'flex';
                     syncBodyScroll();
-                    if (createInput) setTimeout(() => createInput.focus(), 50);
+                    checkDuplicateAddress();
+                    if (createNamaInput) setTimeout(() => createNamaInput.focus(), 50);
                 }
 
                 function closeCreateModal() {
@@ -476,11 +593,16 @@
                     const id = btn.dataset.id || '';
                     const action = btn.dataset.action || '';
                     const nama = btn.dataset.nama || '';
+                    const alamat = btn.dataset.alamat || '';
 
                     if (editForm && action) editForm.action = action;
                     if (editIdInput) editIdInput.value = id;
                     if (editActionInput) editActionInput.value = action;
                     if (editNamaInput) editNamaInput.value = nama;
+                    if (editAlamatInput) editAlamatInput.value = alamat;
+
+                    setFieldState(editNamaInput, editNamaError, '');
+                    setFieldState(editAlamatInput, editAlamatError, '');
 
                     editModal.style.display = 'flex';
                     syncBodyScroll();
@@ -606,9 +728,15 @@
                     createForm.dataset.bound = '1';
                     createForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validatePublisherForm(createNamaInput, createNamaError, createAlamatInput, createAlamatError)) {
+                            return;
+                        }
+                        if (checkDuplicateAddress()) {
+                            return;
+                        }
                         confirmFormSubmit(createForm, {
                             title: 'Simpan data penerbit?',
-                            text: 'Pastikan nama penerbit sudah benar.',
+                            text: 'Pastikan nama dan alamat penerbit sudah benar.',
                             icon: 'question',
                             confirmColor: '#4f46e5',
                             confirmText: 'Ya, Simpan',
@@ -636,9 +764,12 @@
                     editForm.dataset.bound = '1';
                     editForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validatePublisherForm(editNamaInput, editNamaError, editAlamatInput, editAlamatError)) {
+                            return;
+                        }
                         confirmFormSubmit(editForm, {
                             title: 'Simpan perubahan penerbit?',
-                            text: 'Perubahan nama penerbit akan disimpan.',
+                            text: 'Perubahan data penerbit akan disimpan.',
                             icon: 'question',
                             confirmColor: '#4f46e5',
                             confirmText: 'Ya, Simpan',
@@ -649,6 +780,7 @@
 
                 bindRowActions();
                 syncBodyScroll();
+                checkDuplicateAddress();
 
                 const flashSuccess = @json($successMessage);
                 if (flashSuccess && typeof Swal !== 'undefined') {
@@ -673,9 +805,7 @@
                 }
             });
 
-            document.addEventListener('turbo:load', initPublisherPage);
             document.addEventListener('DOMContentLoaded', initPublisherPage);
-            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
         })();
     </script>
 </x-app-layout>

@@ -27,6 +27,16 @@
         $initEditAction = old('_edit_action', '');
         $initEditNama = old('nama_kategori', '');
         $successMessage = session('success');
+
+        $existingCategoryNames = isset($existingCategories)
+            ? collect($existingCategories)
+            : \App\Models\Category::pluck('nama_kategori');
+
+        $normalizedExistingCategories = $existingCategoryNames
+            ->map(fn ($name) => mb_strtolower(trim((string) $name)))
+            ->filter()
+            ->unique()
+            ->values();
     @endphp
 
     <style>
@@ -111,8 +121,8 @@
         }
     </style>
 
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 sm:py-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($successMessage)
                 <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
@@ -120,11 +130,11 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white shadow-xs rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
-                <div class="p-6 space-y-4">
-                    <form id="form-search-category" method="GET" action="{{ route('categories.index') }}" class="flex gap-2">
+                <div class="p-4 sm:p-6 space-y-4">
+                    <form id="form-search-category" method="GET" action="{{ route('categories.index') }}" class="flex flex-col sm:flex-row gap-2">
                         <x-text-input
                             id="input-search-category"
                             type="text"
@@ -134,7 +144,7 @@
                             class="w-full sm:w-72 rounded-xl"
                             autocomplete="off"
                         />
-                        <x-secondary-button id="btn-search-category" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-category" type="submit" class="rounded-xl justify-center shrink-0">Cari</x-secondary-button>
                     </form>
 
                     <div id="table-wrapper-category" class="space-y-4">
@@ -151,7 +161,7 @@
                                     @if ($categories->count() > 0)
                                         @foreach ($categories as $index => $category)
                                             <tr class="hover:bg-slate-50/70 transition-colors">
-                                                <td class="px-4 py-3 text-gray-500">{{ $categories->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ $categories->firstItem() + $index }}</td>
                                                 <td class="px-4 py-3 font-medium text-slate-900">{{ $category->nama_kategori }}</td>
                                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                                     <div class="inline-flex items-center justify-end gap-1.5">
@@ -221,10 +231,10 @@
         aria-modal="true"
         aria-labelledby="modal-create-category-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -236,7 +246,7 @@
                             Tambah Kategori Baru
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Masukkan nama kategori buku untuk ditambahkan ke katalog.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -253,36 +263,31 @@
                 </button>
             </div>
 
-            <form id="form-create-category" method="POST" action="{{ route('categories.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-category" method="POST" action="{{ route('categories.store') }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
-                @if ($initCreateOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="create-nama-kategori" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Kategori
+                        Nama Kategori <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="create-nama-kategori"
                         type="text"
                         name="nama_kategori"
                         value="{{ $modalType === 'create' ? old('nama_kategori') : '' }}"
-                        placeholder="Nama kategori baru..."
+                        placeholder="Contoh: Novel"
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="create-nama-kategori-error"
+                        class="{{ ($initCreateOpen && $errors->has('nama_kategori')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('nama_kategori')) ? $errors->first('nama_kategori') : 'Nama kategori wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-create-category-cancel"
@@ -291,11 +296,20 @@
                         Batal
                     </button>
                     <button
+                        id="btn-submit-create-category"
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:bg-slate-400 transition cursor-pointer"
                     >
                         Simpan Kategori
                     </button>
+                </div>
+
+                {{-- Keterangan di bawah form jika kategori sudah ada --}}
+                <div
+                    id="category-duplicate-notice"
+                    class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-medium text-amber-800"
+                >
+                    Kategori ini sudah ada.
                 </div>
             </form>
         </div>
@@ -310,10 +324,10 @@
         aria-modal="true"
         aria-labelledby="modal-edit-category-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -325,7 +339,7 @@
                             Edit Data Kategori
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Perbarui nama kategori lalu simpan perubahan.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -342,26 +356,16 @@
                 </button>
             </div>
 
-            <form id="form-edit-category" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-edit-category" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="_modal_type" value="edit">
                 <input type="hidden" id="edit-category-id" name="_edit_id" value="{{ $initEditId }}">
                 <input type="hidden" id="edit-category-action" name="_edit_action" value="{{ $initEditAction }}">
 
-                @if ($initEditOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="edit-nama-kategori" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Kategori
+                        Nama Kategori <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="edit-nama-kategori"
@@ -369,11 +373,16 @@
                         name="nama_kategori"
                         value="{{ $initEditNama }}"
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="edit-nama-kategori-error"
+                        class="{{ ($initEditOpen && $errors->has('nama_kategori')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('nama_kategori')) ? $errors->first('nama_kategori') : 'Nama kategori wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-edit-category-cancel"
@@ -383,7 +392,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Perubahan
                     </button>
@@ -419,36 +428,69 @@
                 });
             }
 
-            function cleanupBeforeCache() {
-                clearTimeout(window.__categorySearchTimer);
-                if (window.__categorySearchController) {
-                    window.__categorySearchController.abort();
-                }
-                const createModal = document.getElementById('modal-create-category');
-                const editModal = document.getElementById('modal-edit-category');
-                if (createModal) createModal.style.display = 'none';
-                if (editModal) editModal.style.display = 'none';
-                document.documentElement.style.overflow = '';
-                document.body.style.overflow = '';
-
-                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
-                    Swal.close();
-                }
-            }
-
             function initCategoryPage() {
                 const createModal = document.getElementById('modal-create-category');
                 const editModal = document.getElementById('modal-edit-category');
                 if (!createModal && !editModal) return;
 
                 const createInput = document.getElementById('create-nama-kategori');
+                const createError = document.getElementById('create-nama-kategori-error');
                 const createForm = document.getElementById('form-create-category');
+                const duplicateNotice = document.getElementById('category-duplicate-notice');
+                const submitCreateBtn = document.getElementById('btn-submit-create-category');
+
                 const editForm = document.getElementById('form-edit-category');
                 const editIdInput = document.getElementById('edit-category-id');
                 const editActionInput = document.getElementById('edit-category-action');
                 const editNamaInput = document.getElementById('edit-nama-kategori');
+                const editError = document.getElementById('edit-nama-kategori-error');
+
                 const searchForm = document.getElementById('form-search-category');
                 const searchInput = document.getElementById('input-search-category');
+                const existingCategories = @json($normalizedExistingCategories);
+
+                function setFieldState(inputEl, errorEl, message) {
+                    if (!inputEl || !errorEl) return;
+                    if (message) {
+                        errorEl.textContent = message;
+                        errorEl.classList.remove('hidden');
+                        inputEl.classList.remove('border-gray-300');
+                        inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                    } else {
+                        errorEl.classList.add('hidden');
+                        inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                        inputEl.classList.add('border-gray-300', 'focus:border-indigo-500', 'focus:ring-indigo-500');
+                    }
+                }
+
+                function checkDuplicateCategory() {
+                    if (!createInput || !duplicateNotice) return false;
+                    const raw = createInput.value.trim();
+                    const normalized = raw.toLowerCase();
+                    const isDuplicate = normalized !== '' && existingCategories.includes(normalized);
+
+                    if (isDuplicate) {
+                        duplicateNotice.textContent = `Kategori "${raw}" sudah ada.`;
+                        duplicateNotice.classList.remove('hidden');
+                        if (submitCreateBtn) submitCreateBtn.disabled = true;
+                        return true;
+                    }
+
+                    duplicateNotice.classList.add('hidden');
+                    if (submitCreateBtn) submitCreateBtn.disabled = false;
+                    return false;
+                }
+
+                function validateCategoryInput(inputEl, errorEl) {
+                    if (!inputEl || !errorEl) return true;
+                    if (inputEl.value.trim() === '') {
+                        setFieldState(inputEl, errorEl, 'Nama kategori wajib diisi.');
+                        inputEl.focus();
+                        return false;
+                    }
+                    setFieldState(inputEl, errorEl, '');
+                    return true;
+                }
 
                 function syncBodyScroll() {
                     const isCreateVisible = createModal && createModal.style.display !== 'none';
@@ -462,6 +504,7 @@
                     if (!createModal) return;
                     createModal.style.display = 'flex';
                     syncBodyScroll();
+                    checkDuplicateCategory();
                     if (createInput) setTimeout(() => createInput.focus(), 50);
                 }
 
@@ -481,6 +524,8 @@
                     if (editIdInput) editIdInput.value = id;
                     if (editActionInput) editActionInput.value = action;
                     if (editNamaInput) editNamaInput.value = nama;
+
+                    setFieldState(editNamaInput, editError, '');
 
                     editModal.style.display = 'flex';
                     syncBodyScroll();
@@ -562,6 +607,25 @@
                     }
                 }
 
+                if (createInput && !createInput.dataset.dupBound) {
+                    createInput.dataset.dupBound = '1';
+                    createInput.addEventListener('input', function () {
+                        if (createInput.value.trim() !== '') {
+                            setFieldState(createInput, createError, '');
+                        }
+                        checkDuplicateCategory();
+                    });
+                }
+
+                if (editNamaInput && !editNamaInput.dataset.errBound) {
+                    editNamaInput.dataset.errBound = '1';
+                    editNamaInput.addEventListener('input', function () {
+                        if (editNamaInput.value.trim() !== '') {
+                            setFieldState(editNamaInput, editError, '');
+                        }
+                    });
+                }
+
                 if (searchForm && !searchForm.dataset.searchBound) {
                     searchForm.dataset.searchBound = '1';
                     searchForm.addEventListener('submit', function (e) {
@@ -606,6 +670,12 @@
                     createForm.dataset.bound = '1';
                     createForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validateCategoryInput(createInput, createError)) {
+                            return;
+                        }
+                        if (checkDuplicateCategory()) {
+                            return;
+                        }
                         confirmFormSubmit(createForm, {
                             title: 'Simpan data kategori?',
                             text: 'Pastikan nama kategori sudah benar.',
@@ -636,6 +706,9 @@
                     editForm.dataset.bound = '1';
                     editForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validateCategoryInput(editNamaInput, editError)) {
+                            return;
+                        }
                         confirmFormSubmit(editForm, {
                             title: 'Simpan perubahan kategori?',
                             text: 'Perubahan nama kategori akan disimpan.',
@@ -649,6 +722,7 @@
 
                 bindRowActions();
                 syncBodyScroll();
+                checkDuplicateCategory();
 
                 const flashSuccess = @json($successMessage);
                 if (flashSuccess && typeof Swal !== 'undefined') {
@@ -673,9 +747,7 @@
                 }
             });
 
-            document.addEventListener('turbo:load', initCategoryPage);
             document.addEventListener('DOMContentLoaded', initCategoryPage);
-            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
         })();
     </script>
 </x-app-layout>

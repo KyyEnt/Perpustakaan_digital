@@ -26,6 +26,7 @@
         $initEditId = old('_edit_id', '');
         $initEditAction = old('_edit_action', '');
         $initEditNama = old('nama_penulis', '');
+        $initEditEmail = old('email', '');
         $successMessage = session('success');
     @endphp
 
@@ -111,8 +112,8 @@
         }
     </style>
 
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 sm:py-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($successMessage)
                 <div class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
@@ -120,21 +121,21 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white shadow-xs rounded-2xl border border-slate-200/80 overflow-hidden">
                 <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
 
-                <div class="p-6 space-y-4">
-                    <form id="form-search-author" method="GET" action="{{ route('authors.index') }}" class="flex gap-2">
+                <div class="p-4 sm:p-6 space-y-4">
+                    <form id="form-search-author" method="GET" action="{{ route('authors.index') }}" class="flex flex-col sm:flex-row gap-2">
                         <x-text-input
                             id="input-search-author"
                             type="text"
                             name="search"
                             value="{{ request('search') }}"
-                            placeholder="Cari nama penulis..."
-                            class="w-full sm:w-72 rounded-xl"
+                            placeholder="Cari nama atau email penulis..."
+                            class="w-full sm:w-80 rounded-xl"
                             autocomplete="off"
                         />
-                        <x-secondary-button id="btn-search-author" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                        <x-secondary-button id="btn-search-author" type="submit" class="rounded-xl justify-center shrink-0">Cari</x-secondary-button>
                     </form>
 
                     <div id="table-wrapper-author" class="space-y-4">
@@ -142,17 +143,19 @@
                             <table class="min-w-full divide-y divide-gray-200 text-sm">
                                 <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
                                     <tr>
-                                        <th class="px-4 py-3 text-left w-16">#</th>
+                                        <th class="px-4 py-3 text-left w-14">#</th>
                                         <th class="px-4 py-3 text-left">Nama Penulis</th>
+                                        <th class="px-4 py-3 text-left">Email</th>
                                         <th class="px-4 py-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-author" class="divide-y divide-gray-200 bg-white">
                                     @if ($authors->isNotEmpty())
-                                        @foreach ($authors as $index => $author)
+                                        @foreach ($authors as $index =>$author)
                                             <tr class="hover:bg-slate-50/70 transition-colors">
-                                                <td class="px-4 py-3 text-gray-500">{{ $authors->firstItem() + $index }}</td>
+                                                <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ $authors->firstItem() +$index }}</td>
                                                 <td class="px-4 py-3 font-medium text-slate-900">{{ $author->nama_penulis }}</td>
+                                                <td class="px-4 py-3 text-slate-600">{{ $author->email ?? '-' }}</td>
                                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                                     <div class="inline-flex items-center justify-end gap-1.5">
                                                         <button
@@ -163,6 +166,7 @@
                                                             data-id="{{ $author->id }}"
                                                             data-action="{{ route('authors.update', $author) }}"
                                                             data-nama="{{ $author->nama_penulis }}"
+                                                            data-email="{{ $author->email }}"
                                                         >
                                                             <svg class="anim-author-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
@@ -190,7 +194,7 @@
                                         @endforeach
                                     @else
                                         <tr>
-                                            <td colspan="3" class="px-4 py-6 text-center text-gray-500">
+                                            <td colspan="4" class="px-4 py-6 text-center text-gray-500">
                                                 Belum ada data penulis.
                                             </td>
                                         </tr>
@@ -221,10 +225,10 @@
         aria-modal="true"
         aria-labelledby="modal-create-author-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -236,7 +240,7 @@
                             Tambah Penulis Baru
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Masukkan nama penulis untuk ditambahkan ke data master.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -253,23 +257,13 @@
                 </button>
             </div>
 
-            <form id="form-create-author" method="POST" action="{{ route('authors.store') }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-create-author" method="POST" action="{{ route('authors.store') }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 <input type="hidden" name="_modal_type" value="create">
 
-                @if ($initCreateOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="create-nama-penulis" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Penulis
+                        Nama Penulis <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="create-nama-penulis"
@@ -278,11 +272,36 @@
                         value="{{ $modalType === 'create' ? old('nama_penulis') : '' }}"
                         placeholder="Nama penulis baru..."
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="create-nama-penulis-error"
+                        class="{{ ($initCreateOpen &&$errors->has('nama_penulis')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('nama_penulis')) ?$errors->first('nama_penulis') : 'Nama penulis wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div>
+                    <label for="create-email-penulis" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Email Penulis (Unique) <span class="text-rose-600">*</span>
+                    </label>
+                    <input
+                        id="create-email-penulis"
+                        type="email"
+                        name="email"
+                        value="{{ $modalType === 'create' ? old('email') : '' }}"
+                        placeholder="penulis@email.com"
+                        class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
+                    />
+                    <p
+                        id="create-email-penulis-error"
+                        class="{{ ($initCreateOpen &&$errors->has('email')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initCreateOpen && $errors->has('email')) ?$errors->first('email') : 'Email penulis wajib diisi.' }}
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-create-author-cancel"
@@ -292,7 +311,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Penulis
                     </button>
@@ -310,10 +329,10 @@
         aria-modal="true"
         aria-labelledby="modal-edit-author-title"
     >
-        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400"></div>
+        <div class="w-full max-w-lg my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-sky-400 shrink-0"></div>
 
-            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50 shrink-0">
                 <div class="flex items-start gap-3">
                     <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -325,7 +344,7 @@
                             Edit Data Penulis
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Perbarui nama penulis lalu simpan perubahan.
+                            Field bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -342,26 +361,16 @@
                 </button>
             </div>
 
-            <form id="form-edit-author" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4">
+            <form id="form-edit-author" method="POST" action="{{ $initEditAction }}" class="p-5 sm:p-6 space-y-4 overflow-y-auto" novalidate>
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="_modal_type" value="edit">
                 <input type="hidden" id="edit-author-id" name="_edit_id" value="{{ $initEditId }}">
                 <input type="hidden" id="edit-author-action" name="_edit_action" value="{{ $initEditAction }}">
 
-                @if ($initEditOpen)
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                        <ul class="list-disc list-inside space-y-1">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <div>
                     <label for="edit-nama-penulis" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                        Nama Penulis
+                        Nama Penulis <span class="text-rose-600">*</span>
                     </label>
                     <input
                         id="edit-nama-penulis"
@@ -369,11 +378,35 @@
                         name="nama_penulis"
                         value="{{ $initEditNama }}"
                         class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
-                        required
                     />
+                    <p
+                        id="edit-nama-penulis-error"
+                        class="{{ ($initEditOpen &&$errors->has('nama_penulis')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('nama_penulis')) ?$errors->first('nama_penulis') : 'Nama penulis wajib diisi.' }}
+                    </p>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <div>
+                    <label for="edit-email-penulis" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Email Penulis (Unique) <span class="text-rose-600">*</span>
+                    </label>
+                    <input
+                        id="edit-email-penulis"
+                        type="email"
+                        name="email"
+                        value="{{ $initEditEmail }}"
+                        class="w-full rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-xs text-sm"
+                    />
+                    <p
+                        id="edit-email-penulis-error"
+                        class="{{ ($initEditOpen &&$errors->has('email')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                    >
+                        {{ ($initEditOpen && $errors->has('email')) ?$errors->first('email') : 'Email penulis wajib diisi.' }}
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
                     <button
                         type="button"
                         id="btn-close-edit-author-cancel"
@@ -383,7 +416,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                     >
                         Simpan Perubahan
                     </button>
@@ -419,36 +452,84 @@
                 });
             }
 
-            function cleanupBeforeCache() {
-                clearTimeout(window.__authorSearchTimer);
-                if (window.__authorSearchController) {
-                    window.__authorSearchController.abort();
-                }
-                const createModal = document.getElementById('modal-create-author');
-                const editModal = document.getElementById('modal-edit-author');
-                if (createModal) createModal.style.display = 'none';
-                if (editModal) editModal.style.display = 'none';
-                document.documentElement.style.overflow = '';
-                document.body.style.overflow = '';
-
-                if (typeof Swal !== 'undefined' && Swal.isVisible()) {
-                    Swal.close();
-                }
-            }
-
             function initAuthorPage() {
                 const createModal = document.getElementById('modal-create-author');
                 const editModal = document.getElementById('modal-edit-author');
                 if (!createModal && !editModal) return;
 
-                const createInput = document.getElementById('create-nama-penulis');
+                const createNamaInput = document.getElementById('create-nama-penulis');
+                const createNamaError = document.getElementById('create-nama-penulis-error');
+                const createEmailInput = document.getElementById('create-email-penulis');
+                const createEmailError = document.getElementById('create-email-penulis-error');
                 const createForm = document.getElementById('form-create-author');
+
                 const editForm = document.getElementById('form-edit-author');
                 const editIdInput = document.getElementById('edit-author-id');
                 const editActionInput = document.getElementById('edit-author-action');
                 const editNamaInput = document.getElementById('edit-nama-penulis');
+                const editNamaError = document.getElementById('edit-nama-penulis-error');
+                const editEmailInput = document.getElementById('edit-email-penulis');
+                const editEmailError = document.getElementById('edit-email-penulis-error');
+
                 const searchForm = document.getElementById('form-search-author');
                 const searchInput = document.getElementById('input-search-author');
+
+                function setFieldState(inputEl, errorEl, message) {
+                    if (!inputEl || !errorEl) return;
+                    if (message) {
+                        errorEl.textContent = message;
+                        errorEl.classList.remove('hidden');
+                        inputEl.classList.remove('border-gray-300');
+                        inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                    } else {
+                        errorEl.classList.add('hidden');
+                        inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500');
+                        inputEl.classList.add('border-gray-300', 'focus:border-indigo-500', 'focus:ring-indigo-500');
+                    }
+                }
+
+                function validateAuthorForm(namaEl, namaErr, emailEl, emailErr) {
+                    let firstInvalid = null;
+                    const namaVal = namaEl ? namaEl.value.trim() : '';
+                    const emailVal = emailEl ? emailEl.value.trim() : '';
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                    if (namaVal === '') {
+                        setFieldState(namaEl, namaErr, 'Nama penulis wajib diisi.');
+                        if (!firstInvalid) firstInvalid = namaEl;
+                    } else {
+                        setFieldState(namaEl, namaErr, '');
+                    }
+
+                    if (emailVal === '') {
+                        setFieldState(emailEl, emailErr, 'Email penulis wajib diisi.');
+                        if (!firstInvalid) firstInvalid = emailEl;
+                    } else if (!emailRegex.test(emailVal)) {
+                        setFieldState(emailEl, emailErr, 'Format email penulis tidak valid.');
+                        if (!firstInvalid) firstInvalid = emailEl;
+                    } else {
+                        setFieldState(emailEl, emailErr, '');
+                    }
+
+                    if (firstInvalid) {
+                        firstInvalid.focus();
+                        return false;
+                    }
+                    return true;
+                }
+
+                createNamaInput?.addEventListener('input', () => {
+                    if (createNamaInput.value.trim() !== '') setFieldState(createNamaInput, createNamaError, '');
+                });
+                createEmailInput?.addEventListener('input', () => {
+                    if (createEmailInput.value.trim() !== '') setFieldState(createEmailInput, createEmailError, '');
+                });
+                editNamaInput?.addEventListener('input', () => {
+                    if (editNamaInput.value.trim() !== '') setFieldState(editNamaInput, editNamaError, '');
+                });
+                editEmailInput?.addEventListener('input', () => {
+                    if (editEmailInput.value.trim() !== '') setFieldState(editEmailInput, editEmailError, '');
+                });
 
                 function syncBodyScroll() {
                     const isCreateVisible = createModal && createModal.style.display !== 'none';
@@ -462,7 +543,7 @@
                     if (!createModal) return;
                     createModal.style.display = 'flex';
                     syncBodyScroll();
-                    if (createInput) setTimeout(() => createInput.focus(), 50);
+                    if (createNamaInput) setTimeout(() => createNamaInput.focus(), 50);
                 }
 
                 function closeCreateModal() {
@@ -476,11 +557,16 @@
                     const id = btn.dataset.id || '';
                     const action = btn.dataset.action || '';
                     const nama = btn.dataset.nama || '';
+                    const email = btn.dataset.email || '';
 
                     if (editForm && action) editForm.action = action;
                     if (editIdInput) editIdInput.value = id;
                     if (editActionInput) editActionInput.value = action;
                     if (editNamaInput) editNamaInput.value = nama;
+                    if (editEmailInput) editEmailInput.value = email;
+
+                    setFieldState(editNamaInput, editNamaError, '');
+                    setFieldState(editEmailInput, editEmailError, '');
 
                     editModal.style.display = 'flex';
                     syncBodyScroll();
@@ -606,9 +692,12 @@
                     createForm.dataset.bound = '1';
                     createForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validateAuthorForm(createNamaInput, createNamaError, createEmailInput, createEmailError)) {
+                            return;
+                        }
                         confirmFormSubmit(createForm, {
                             title: 'Simpan data penulis?',
-                            text: 'Pastikan nama penulis sudah benar.',
+                            text: 'Pastikan nama dan email penulis sudah benar.',
                             icon: 'question',
                             confirmColor: '#4f46e5',
                             confirmText: 'Ya, Simpan',
@@ -636,9 +725,12 @@
                     editForm.dataset.bound = '1';
                     editForm.addEventListener('submit', function (e) {
                         e.preventDefault();
+                        if (!validateAuthorForm(editNamaInput, editNamaError, editEmailInput, editEmailError)) {
+                            return;
+                        }
                         confirmFormSubmit(editForm, {
                             title: 'Simpan perubahan penulis?',
-                            text: 'Perubahan nama penulis akan disimpan.',
+                            text: 'Perubahan data penulis akan disimpan.',
                             icon: 'question',
                             confirmColor: '#4f46e5',
                             confirmText: 'Ya, Simpan',
@@ -673,9 +765,7 @@
                 }
             });
 
-            document.addEventListener('turbo:load', initAuthorPage);
             document.addEventListener('DOMContentLoaded', initAuthorPage);
-            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
         })();
     </script>
 </x-app-layout>
