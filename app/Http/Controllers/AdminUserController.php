@@ -20,7 +20,7 @@ class AdminUserController extends Controller
     public function index(Request $request): View
     {
         $authUser = auth()->user();
-        $userRole = strtolower((string) ($authUser->role->role ?? ''));
+        $userRole = strtolower(trim((string) ($authUser->role->role ?? '')));
 
         $tab = $request->string('tab')->toString();
 
@@ -32,19 +32,21 @@ class AdminUserController extends Controller
         }
 
         $search = trim((string) $request->string('search'));
+        $userOrderColumn = Schema::hasColumn('users', 'updated_at') ? 'updated_at' : 'id';
 
         // Sembunyikan akun admin; tampilkan hanya petugas untuk admin
         if ($userRole === 'admin') {
             $staffUsers = User::query()
                 ->with('role')
-                ->whereHas('role', fn ($r) => $r->whereRaw('LOWER(role) = ?', ['petugas']))
+                ->whereHas('role', fn($r) => $r->whereRaw('LOWER(role) = ?', ['petugas']))
                 ->when($search !== '' && $tab === 'staff', function ($q) use ($search): void {
                     $q->where(function ($sub) use ($search): void {
                         $sub->where('nama', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%")
-                            ->orWhereHas('role', fn ($r) => $r->where('role', 'like', "%{$search}%"));
+                            ->orWhereHas('role', fn($r) => $r->where('role', 'like', "%{$search}%"));
                     });
                 })
+                ->orderByDesc($userOrderColumn)
                 ->orderByDesc('id')
                 ->paginate(10, ['*'], 'staff_page')
                 ->withQueryString();
@@ -56,22 +58,23 @@ class AdminUserController extends Controller
         }
 
         $memberUsers = User::query()
-            ->with(['role', 'member' => fn ($m) => $m->withTrashed()])
+            ->with(['role', 'member' => fn($m) => $m->withTrashed()])
             ->where(function ($q): void {
-                $q->whereHas('role', fn ($r) => $r->whereIn(DB::raw('LOWER(role)'), ['member', 'anggota']))
-                    ->orWhereHas('member', fn ($m) => $m->withTrashed());
+                $q->whereHas('role', fn($r) => $r->whereIn(DB::raw('LOWER(role)'), ['member', 'anggota']))
+                    ->orWhereHas('member', fn($m) => $m->withTrashed());
             })
             ->when($search !== '' && $tab === 'member', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('nama', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('member', fn ($m) => $m->withTrashed()
+                        ->orWhereHas('member', fn($m) => $m->withTrashed()
                             ->where(function ($ms) use ($search): void {
                                 $ms->where('no_kartu_member', 'like', "%{$search}%")
                                     ->orWhere('no_telp', 'like', "%{$search}%");
                             }));
                 });
             })
+            ->orderByDesc($userOrderColumn)
             ->orderByDesc('id')
             ->paginate(10, ['*'], 'member_page')
             ->withQueryString();
@@ -83,21 +86,24 @@ class AdminUserController extends Controller
             ? ['petugas', 'member', 'anggota']
             : ['member', 'anggota'];
 
+        $trashedOrderColumn = Schema::hasColumn('users', 'deleted_at') ? 'deleted_at' : 'id';
+
         $trashedUsers = User::onlyTrashed()
-            ->with(['role', 'member' => fn ($q) => $q->withTrashed()])
-            ->whereHas('role', fn ($r) => $r->whereIn(DB::raw('LOWER(role)'), $allowedTrashedRoles))
+            ->with(['role', 'member' => fn($q) => $q->withTrashed()])
+            ->whereHas('role', fn($r) => $r->whereIn(DB::raw('LOWER(role)'), $allowedTrashedRoles))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('nama', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('member', fn ($m) => $m->withTrashed()
+                        ->orWhereHas('member', fn($m) => $m->withTrashed()
                             ->where(function ($ms) use ($search): void {
                                 $ms->where('no_kartu_member', 'like', "%{$search}%")
                                     ->orWhere('no_telp', 'like', "%{$search}%");
                             }));
                 });
             })
-            ->orderByDesc('deleted_at')
+            ->orderByDesc($trashedOrderColumn)
+            ->orderByDesc('id')
             ->paginate(10, ['*'], 'trashed_page')
             ->withQueryString();
 
@@ -130,11 +136,9 @@ class AdminUserController extends Controller
             ->pluck('id')
             ->all();
 
-        if (! empty($allowedStaffRoleIds)) {
-            $roleRule = ['nullable', 'integer', Rule::in($allowedStaffRoleIds)];
-        } else {
-            $roleRule = ['nullable', 'integer', Rule::exists('roles', 'id')];
-        }
+        $roleRule = ! empty($allowedStaffRoleIds)
+            ? ['nullable', 'integer', Rule::in($allowedStaffRoleIds)]
+            : ['nullable', 'integer', Rule::exists('roles', 'id')];
 
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
@@ -172,12 +176,6 @@ class AdminUserController extends Controller
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'no_kartu_member' => [
-                'nullable',
-                'string',
-                'max:50',
-                Rule::unique('members', 'no_kartu_member')->whereNull('deleted_at'),
-            ],
             'limit_pinjam_buku' => ['nullable', 'integer', 'min:1', 'max:50'],
             'jenis_kelamin' => ['nullable', 'string', Rule::in(['P', 'L'])],
             'no_telp' => ['nullable', 'string', 'max:30'],
@@ -185,11 +183,10 @@ class AdminUserController extends Controller
         ]);
 
         $memberRoleId = $this->resolveMemberRoleId();
-        $cardNumber = ! empty($validated['no_kartu_member'])
-            ? trim($validated['no_kartu_member'])
-            : $this->generateMemberCardNumber();
 
-        DB::transaction(function () use ($validated, $memberRoleId, $cardNumber): void {
+        DB::transaction(function () use ($validated, $memberRoleId): void {
+            $cardNumber = $this->generateMemberCardNumber();
+
             $user = User::query()->create([
                 'nama' => trim($validated['nama']),
                 'email' => strtolower(trim($validated['email'])),
@@ -215,14 +212,14 @@ class AdminUserController extends Controller
 
     public function edit(Request $request, User $user): View
     {
-        $user->load(['role', 'member' => fn ($q) => $q->withTrashed()]);
+        $user->load(['role', 'member' => fn($q) => $q->withTrashed()]);
 
         $isMemberView = $request->string('type')->toString() === 'member'
             || $user->hasRole('member')
             || $user->member !== null;
 
         if ($isMemberView) {
-            $suggestedCardNumber = $user->member?->no_kartu_member ?? $this->generateMemberCardNumber();
+            $suggestedCardNumber = $user->member?->no_kartu_member ?: $this->generateMemberCardNumber();
 
             return view('admin.users.edit-member', compact('user', 'suggestedCardNumber'));
         }
@@ -237,33 +234,39 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $user->load(['role', 'member' => fn ($q) => $q->withTrashed()]);
+        $user->load(['role', 'member' => fn($q) => $q->withTrashed()]);
 
         $isMember = $request->boolean('is_member')
+            || $request->string('type')->toString() === 'member'
             || $user->hasRole('member')
             || $user->member !== null;
 
         if ($isMember) {
+            $existingMember = Member::withTrashed()->where('user_id', $user->id)->first();
+
             $validated = $request->validate([
                 'nama' => ['required', 'string', 'max:150'],
                 'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
                 'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
                 'password' => ['nullable', 'string', 'min:8'],
                 'no_kartu_member' => [
-                    'required',
+                    'nullable',
                     'string',
-                    'max:50',
-                    Rule::unique('members', 'no_kartu_member')->ignore($user->member?->id)->whereNull('deleted_at'),
+                    'size:10',
+                    Rule::unique('members', 'no_kartu_member')->ignore($existingMember?->id),
                 ],
-                'limit_pinjam_buku' => ['required', 'integer', 'min:1', 'max:50'],
-                'jenis_kelamin' => ['required', 'string', Rule::in(['P', 'L'])],
+                'limit_pinjam_buku' => ['nullable', 'integer', 'min:1', 'max:50'],
+                'jenis_kelamin' => ['nullable', 'string', Rule::in(['P', 'L'])],
                 'no_telp' => ['nullable', 'string', 'max:30'],
                 'alamat' => ['nullable', 'string', 'max:500'],
             ]);
 
             $memberRoleId = $this->resolveMemberRoleId();
+            $cardNumber = ! empty($validated['no_kartu_member'])
+                ? strtoupper(trim($validated['no_kartu_member']))
+                : ($existingMember?->no_kartu_member ?: $this->generateMemberCardNumber());
 
-            DB::transaction(function () use ($user, $validated, $memberRoleId): void {
+            DB::transaction(function () use ($user, $existingMember, $validated, $memberRoleId, $cardNumber): void {
                 $userPayload = [
                     'nama' => trim($validated['nama']),
                     'email' => strtolower(trim($validated['email'])),
@@ -277,13 +280,16 @@ class AdminUserController extends Controller
 
                 $user->update($userPayload);
 
-                $existingMember = Member::withTrashed()->where('user_id', $user->id)->first();
                 $memberPayload = [
-                    'no_kartu_member' => trim($validated['no_kartu_member']),
-                    'limit_pinjam_buku' => (int) $validated['limit_pinjam_buku'],
-                    'jenis_kelamin' => $validated['jenis_kelamin'],
-                    'no_telp' => isset($validated['no_telp']) ? trim($validated['no_telp']) : null,
-                    'alamat' => isset($validated['alamat']) ? trim($validated['alamat']) : null,
+                    'no_kartu_member' => $cardNumber,
+                    'limit_pinjam_buku' => (int) ($validated['limit_pinjam_buku'] ?? $existingMember?->limit_pinjam_buku ?? 3),
+                    'jenis_kelamin' => $validated['jenis_kelamin'] ?? $existingMember?->jenis_kelamin,
+                    'no_telp' => array_key_exists('no_telp', $validated)
+                        ? (filled($validated['no_telp']) ? trim((string) $validated['no_telp']) : null)
+                        : $existingMember?->no_telp,
+                    'alamat' => array_key_exists('alamat', $validated)
+                        ? (filled($validated['alamat']) ? trim((string) $validated['alamat']) : null)
+                        : $existingMember?->alamat,
                 ];
 
                 if ($existingMember) {
@@ -341,8 +347,8 @@ class AdminUserController extends Controller
     {
         $user->loadMissing(['role', 'member']);
 
-        $actorRole = strtolower((string) (auth()->user()->role->role ?? ''));
-        $targetRole = strtolower((string) ($user->role->role ?? ''));
+        $actorRole = strtolower(trim((string) (auth()->user()->role->role ?? '')));
+        $targetRole = strtolower(trim((string) ($user->role->role ?? '')));
         $isMemberTarget = in_array($targetRole, ['member', 'anggota'], true) || $user->member !== null;
 
         if ($targetRole === 'admin') {
@@ -361,17 +367,8 @@ class AdminUserController extends Controller
             return back()->with('error', 'Akun ini tidak dapat dihapus.');
         }
 
-        if ($isMemberTarget && $user->member) {
-            $loanMemberColumn = Schema::hasColumn('loans', 'id_member') ? 'id_member' : 'member_id';
-
-            $hasActiveLoans = Loan::query()
-                ->where($loanMemberColumn, $user->member->id)
-                ->whereIn(DB::raw('LOWER(status)'), ['aktif', 'active', 'dipinjam'])
-                ->exists();
-
-            if ($hasActiveLoans) {
-                return back()->with('error', 'Akun member tidak dapat dihapus karena masih memiliki peminjaman buku yang aktif.');
-            }
+        if ($isMemberTarget && $user->member && $this->memberHasActiveLoans($user)) {
+            return back()->with('error', 'Akun member tidak dapat dihapus karena masih memiliki peminjaman buku yang aktif.');
         }
 
         DB::transaction(function () use ($user): void {
@@ -396,14 +393,15 @@ class AdminUserController extends Controller
      */
     public function restore(int $id): RedirectResponse
     {
-        $actorRole = strtolower((string) (auth()->user()->role->role ?? ''));
+        $actorRole = strtolower(trim((string) (auth()->user()->role->role ?? '')));
 
         $user = User::withTrashed()
-            ->with(['role', 'member' => fn ($q) => $q->withTrashed()])
+            ->with(['role', 'member' => fn($q) => $q->withTrashed()])
             ->findOrFail($id);
 
-        $targetRole = strtolower((string) ($user->role->role ?? ''));
-        $isMemberTarget = in_array($targetRole, ['member', 'anggota'], true) || $user->member !== null;
+        $targetRole = strtolower(trim((string) ($user->role->role ?? '')));
+        $memberRecord = Member::withTrashed()->where('user_id', $user->id)->first();
+        $isMemberTarget = in_array($targetRole, ['member', 'anggota'], true) || $memberRecord !== null;
 
         if ($targetRole === 'admin') {
             return back()->with('error', 'Akun dengan role Admin tidak dapat dipulihkan melalui fitur ini.');
@@ -421,13 +419,23 @@ class AdminUserController extends Controller
             return back()->with('error', 'Akun tersebut tidak dalam status terhapus.');
         }
 
-        DB::transaction(function () use ($user, $isMemberTarget): void {
+        DB::transaction(function () use ($user, $memberRecord, $isMemberTarget): void {
             $user->restore();
-            $user->forceFill(['status' => 'active'])->save();
 
-            if ($user->member) {
-                if ($user->member->trashed()) {
-                    $user->member->restore();
+            $restorePayload = ['status' => 'active'];
+            if (Schema::hasColumn('users', 'role_id')) {
+                $restorePayload['role_id'] = $isMemberTarget ? $this->resolveMemberRoleId() : $user->role_id;
+            }
+            $user->forceFill($restorePayload)->save();
+
+            if ($memberRecord) {
+                if ($memberRecord->trashed()) {
+                    $memberRecord->restore();
+                }
+                if (empty($memberRecord->no_kartu_member)) {
+                    $memberRecord->update([
+                        'no_kartu_member' => $this->generateMemberCardNumber(),
+                    ]);
                 }
             } elseif ($isMemberTarget) {
                 Member::query()->create([
@@ -445,13 +453,62 @@ class AdminUserController extends Controller
             ->with('success', "Akun {$user->nama} berhasil dipulihkan.");
     }
 
+    /**
+     * Auto-generate nomor kartu member unik dengan panjang tepat 10 karakter (varchar(10)).
+     */
     private function generateMemberCardNumber(): string
     {
+        $yearSuffix = substr(date('Y'), -2);
+
         do {
-            $code = 'MBR-' . date('Y') . '-' . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+            $randomDigits = str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
+            $code = 'M' . $yearSuffix . $randomDigits;
         } while (Member::withTrashed()->where('no_kartu_member', $code)->exists());
 
         return $code;
+    }
+
+    /**
+     * Mengecek peminjaman aktif secara aman menyesuaikan nama tabel & kolom di database.
+     */
+    private function memberHasActiveLoans(User $user): bool
+    {
+        if (! $user->member) {
+            return false;
+        }
+
+        $loanModel = new Loan();
+        $loanTable = $loanModel->getTable();
+
+        if (! Schema::hasTable($loanTable)) {
+            return false;
+        }
+
+        $candidateColumns = ['id_member', 'member_id', 'anggota_id', 'id_anggota', 'user_id'];
+        $column = null;
+
+        foreach ($candidateColumns as $candidate) {
+            if (Schema::hasColumn($loanTable, $candidate)) {
+                $column = $candidate;
+                break;
+            }
+        }
+
+        if ($column === null) {
+            return false;
+        }
+
+        $referenceId = $column === 'user_id' ? $user->id : $user->member->id;
+
+        $query = $loanModel->newQuery()->where($column, $referenceId);
+
+        if (Schema::hasColumn($loanTable, 'status')) {
+            $query->whereIn(DB::raw('LOWER(status)'), ['aktif', 'active', 'dipinjam', 'borrowed']);
+        } elseif (Schema::hasColumn($loanTable, 'tanggal_kembali')) {
+            $query->whereNull('tanggal_kembali');
+        }
+
+        return $query->exists();
     }
 
     private function resolveRoleId(string $roleName, int $fallbackId): int
@@ -524,6 +581,7 @@ class AdminUserController extends Controller
 
             $existingMember = Member::withTrashed()->where('user_id', $user->id)->first();
             $memberPayload = [
+                'no_kartu_member' => $existingMember?->no_kartu_member ?: $this->generateMemberCardNumber(),
                 'limit_pinjam_buku' => $existingMember?->limit_pinjam_buku ?? 3,
                 'jenis_kelamin' => $reg->jenis_kelamin ?? $existingMember?->jenis_kelamin,
                 'alamat' => $reg->alamat ?? $existingMember?->alamat,
@@ -536,10 +594,7 @@ class AdminUserController extends Controller
                 }
                 $existingMember->update($memberPayload);
             } else {
-                Member::query()->create(array_merge([
-                    'user_id' => $user->id,
-                    'no_kartu_member' => $this->generateMemberCardNumber(),
-                ], $memberPayload));
+                Member::query()->create(array_merge(['user_id' => $user->id], $memberPayload));
             }
 
             $reg->delete();

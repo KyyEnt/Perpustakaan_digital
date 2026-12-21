@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+        <h2 class="font-semibold text-xl text-neutral-950 tracking-tight leading-tight">
             {{ (auth()->user()->role->role ?? '') === 'petugas' ? 'Manajemen Member' : 'Manajemen Pengguna' }}
         </h2>
     </x-slot>
@@ -23,6 +23,30 @@
     <style>
         .swal2-container {
             z-index: 100000 !important;
+        }
+
+        .master-glass-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.68));
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1.5px solid rgba(115, 115, 115, 0.45);
+            box-shadow:
+                0 12px 28px -14px rgba(15, 23, 42, 0.16),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+        }
+
+        .master-glass-input {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(82, 82, 82, 0.45);
+            color: #0a0a0a;
+        }
+
+        .master-glass-input:focus {
+            background: rgba(255, 255, 255, 1);
+            border-color: #0a0a0a;
+            --tw-ring-color: rgba(10, 10, 10, 0.18);
         }
 
         @keyframes penSoftUser {
@@ -102,39 +126,39 @@
         }
     </style>
 
-    <!-- Tombol aksi di kanan topbar dipusatkan ke Persetujuan Member & Arsip/Pulihkan Akun -->
+    <!-- Tombol aksi di kanan topbar -->
     <x-slot name="headerActions">
         <div class="flex flex-wrap items-center gap-2">
             <!-- Tombol Pop-up Persetujuan Member -->
             <button
                 type="button"
                 onclick="window.dispatchEvent(new CustomEvent('open-member-approval-modal'))"
-                class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-xs shadow-amber-500/20 hover:bg-amber-600 active:scale-[0.99] transition cursor-pointer"
+                class="inline-flex items-center gap-2 rounded-full bg-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-amber-600 active:scale-[0.99] transition cursor-pointer"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span>Persetujuan Member</span>
                 @if(isset($pendingCount) && $pendingCount > 0)
-                    <span class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span class="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold text-white">
                         {{ $pendingCount }}
                     </span>
                 @endif
             </button>
 
-            <!-- Tombol Pop-up Pulihkan Akun (Ikon Arsipkan - Tema Teal) -->
+            <!-- Tombol Pop-up Pulihkan Akun -->
             <button
                 type="button"
                 onclick="window.dispatchEvent(new CustomEvent('open-restore-users-modal'))"
                 title="Arsip / Pulihkan Akun"
                 aria-label="Arsip / Pulihkan Akun"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 p-2 text-white shadow-xs shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer"
+                class="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer"
             >
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                 </svg>
                 @if($trashedTotal > 0)
-                    <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    <span class="rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                         {{ $trashedTotal }}
                     </span>
                 @endif
@@ -164,28 +188,26 @@
         @keydown.escape.window="if (open) closeModal()"
         x-show="open"
         x-cloak
-        style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.72);"
+        style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.65);"
         class="flex items-start sm:items-center justify-center p-4 sm:py-6"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-persetujuan-member-title"
     >
-        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full shrink-0 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"></div>
-
-            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+        <div class="master-glass-card w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl text-neutral-950 shadow-2xl overflow-hidden">
+            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-neutral-300/90 px-6 py-3.5 bg-white/60">
                 <div class="flex items-start gap-3">
-                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-200/80">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modal-persetujuan-member-title" class="text-base font-bold text-slate-900">
+                        <h3 id="modal-persetujuan-member-title" class="text-base font-bold text-neutral-950">
                             Persetujuan Pendaftaran Member
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">
-                            Pendaftaran member baru yang menunggu tinjauan dan persetujuan
+                        <p class="text-xs text-neutral-600 mt-0.5">
+                            Pendaftaran member baru yang menunggu tinjauan dan persetujuan.
                         </p>
                     </div>
                 </div>
@@ -194,7 +216,7 @@
                     type="button"
                     @click="closeModal()"
                     aria-label="Tutup pop-up"
-                    class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
+                    class="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-200/80 hover:text-neutral-900 transition cursor-pointer"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -203,35 +225,35 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-50/90 to-orange-50/70 border border-amber-200/70 px-4 py-2.5">
-                    <span class="text-xs font-semibold text-amber-950 flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 border border-neutral-300/90 px-4 py-2.5">
+                    <span class="text-xs font-semibold text-neutral-900 flex items-center gap-2">
                         <span class="h-2 w-2 rounded-full bg-amber-500"></span>
                         Ringkasan Pendaftaran Menunggu
                     </span>
-                    <span class="text-xs font-mono font-bold text-amber-800 bg-white/90 px-3 py-1 rounded-lg border border-amber-200/60">
+                    <span class="text-xs font-mono font-bold text-neutral-950 bg-white px-3 py-1 rounded-full border border-neutral-300">
                         {{ $pendingList->count() }} Pendaftar
                     </span>
                 </div>
 
                 @forelse($pendingList as $reg)
-                    <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
+                    <div class="rounded-2xl border border-neutral-300/90 bg-white/75 p-4 text-xs space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm font-bold text-slate-900">{{ $reg->nama }}</span>
-                            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                            <span class="text-sm font-bold text-neutral-950">{{ $reg->nama }}</span>
+                            <span class="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
                                 Menunggu Persetujuan
                             </span>
                         </div>
 
-                        <p class="text-slate-700">
-                            Email: <strong class="text-slate-900">{{ $reg->email }}</strong>
+                        <p class="text-neutral-700">
+                            Email: <strong class="text-neutral-950">{{ $reg->email }}</strong>
                             @if ($reg->no_telp)
-                                <span class="font-mono text-slate-500">({{ $reg->no_telp }})</span>
+                                <span class="font-mono text-neutral-600">({{ $reg->no_telp }})</span>
                             @endif
                         </p>
 
                         @if ($reg->alamat)
-                            <p class="text-slate-600">
-                                Alamat: <span class="font-medium text-slate-800">{{ $reg->alamat }}</span>
+                            <p class="text-neutral-700">
+                                Alamat: <span class="font-semibold text-neutral-900">{{ $reg->alamat }}</span>
                             </p>
                         @endif
 
@@ -241,7 +263,7 @@
                                   class="inline form-approve-member"
                                   data-member-name="{{ $reg->nama }}">
                                 @csrf
-                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer">
+                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-4 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800 transition cursor-pointer">
                                     <span>Setujui</span>
                                 </button>
                             </form>
@@ -251,25 +273,24 @@
                                   data-member-name="{{ $reg->nama }}">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                                <button type="submit" class="inline-flex items-center gap-1.5 rounded-full bg-white border border-neutral-400 px-4 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 transition cursor-pointer">
                                     <span>Tolak</span>
                                 </button>
                             </form>
                         </div>
                     </div>
                 @empty
-                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                    <div class="rounded-2xl border border-neutral-300/90 bg-white/65 p-6 text-center text-xs text-neutral-600">
                         Tidak ada pendaftaran baru yang menunggu persetujuan.
                     </div>
                 @endforelse
             </div>
 
-            <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 bg-slate-50/50">
-                <span></span>
+            <div class="shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-300/90 px-6 py-3.5 bg-white/60">
                 <button
                     type="button"
                     @click="closeModal()"
-                    class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+                    class="px-4 py-2 text-xs font-semibold text-neutral-800 bg-white border border-neutral-400 hover:bg-neutral-100 rounded-full transition cursor-pointer"
                 >
                     Tutup
                 </button>
@@ -277,7 +298,7 @@
         </div>
     </div>
 
-    <!-- Pop-up Modal: Pulihkan Akun (Tema Teal Senada dengan Tombol Pulihkan) -->
+    <!-- Pop-up Modal: Pulihkan Akun -->
     <div
         id="restore-users-modal"
         x-data="{
@@ -299,30 +320,28 @@
         @keydown.escape.window="if (open) closeModal()"
         x-show="open"
         x-cloak
-        style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.72);"
+        style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99990; overflow-y: auto; background-color: rgba(2, 6, 23, 0.65);"
         class="flex items-start sm:items-center justify-center p-4 sm:py-6"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-restore-users-title"
     >
-        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200/90 overflow-hidden">
-            <div class="h-1.5 w-full shrink-0 bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-500"></div>
-
-            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-slate-100 px-6 py-3.5 bg-slate-50/50">
+        <div class="master-glass-card w-full max-w-2xl max-h-[90vh] flex flex-col my-auto rounded-2xl text-neutral-950 shadow-2xl overflow-hidden">
+            <div class="flex items-start justify-between gap-4 shrink-0 border-b border-neutral-300/90 px-6 py-3.5 bg-white/60">
                 <div class="flex items-start gap-3">
-                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 ring-1 ring-teal-200/80">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modal-restore-users-title" class="text-base font-bold text-slate-900">
+                        <h3 id="modal-restore-users-title" class="text-base font-bold text-neutral-950">
                             {{ $isAdmin ? 'Arsip & Pemulihan Akun (Petugas & Member)' : 'Arsip & Pemulihan Akun (Member)' }}
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">
+                        <p class="text-xs text-neutral-600 mt-0.5">
                             {{ $isAdmin
-                                ? 'Akun petugas atau member yang telah dihapus (soft delete) dan dapat dipulihkan'
-                                : 'Akun member yang telah dihapus (soft delete) dan dapat dipulihkan' }}
+                                ? 'Akun petugas atau member yang telah dihapus (soft delete) dan dapat dipulihkan.'
+                                : 'Akun member yang telah dihapus (soft delete) dan dapat dipulihkan.' }}
                         </p>
                     </div>
                 </div>
@@ -331,7 +350,7 @@
                     type="button"
                     @click="closeModal()"
                     aria-label="Tutup pop-up"
-                    class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition cursor-pointer"
+                    class="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-200/80 hover:text-neutral-900 transition cursor-pointer"
                 >
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -340,12 +359,12 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/70 px-4 py-2.5">
-                    <span class="text-xs font-semibold text-teal-950 flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 border border-neutral-300/90 px-4 py-2.5">
+                    <span class="text-xs font-semibold text-neutral-900 flex items-center gap-2">
                         <span class="h-2 w-2 rounded-full bg-teal-600"></span>
                         Ringkasan Akun Terarsip
                     </span>
-                    <span class="text-xs font-mono font-bold text-teal-800 bg-white/90 px-3 py-1 rounded-lg border border-teal-200/60">
+                    <span class="text-xs font-mono font-bold text-neutral-950 bg-white px-3 py-1 rounded-full border border-neutral-300">
                         {{ $trashedTotal }} Akun
                     </span>
                 </div>
@@ -361,45 +380,37 @@
                             ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
                             ->join('') ?: 'U';
                     @endphp
-                    <div class="rounded-2xl border border-teal-200/80 bg-teal-50/35 p-4 transition hover:bg-teal-50/60">
+                    <div class="rounded-2xl border border-neutral-300/90 bg-white/75 p-4 transition hover:bg-white/95">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div class="flex items-start gap-3 min-w-0">
-                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600/10 text-xs font-bold text-teal-800 ring-1 ring-teal-600/20">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-xs font-bold text-white">
                                     {{ $initials }}
                                 </div>
                                 <div class="min-w-0 space-y-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-sm font-bold text-slate-900 truncate">{{ $trashed->nama ?? '-' }}</span>
-                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $trashedRole === 'petugas' ? 'bg-indigo-100 text-indigo-800' : 'bg-teal-100 text-teal-800' }}">
+                                        <span class="text-sm font-bold text-neutral-950 truncate">{{ $trashed->nama ?? '-' }}</span>
+                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {{ $trashedRole === 'petugas' ? 'bg-neutral-950 text-white' : 'bg-teal-100 text-teal-900 border border-teal-300' }}">
                                             {{ $trashedRole }}
                                         </span>
                                     </div>
 
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                                        <span class="inline-flex items-center gap-1 truncate">
-                                            <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
-                                            </svg>
-                                            <span class="truncate">{{ $trashed->email ?? '-' }}</span>
-                                        </span>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-700">
+                                        <span class="truncate">{{ $trashed->email ?? '-' }}</span>
 
                                         @if ($trashed->member?->no_kartu_member)
-                                            <span class="inline-flex items-center gap-1 font-mono text-[11px] text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
+                                            <span class="font-mono text-[11px] font-semibold text-neutral-800 bg-white px-2 py-0.5 rounded-full border border-neutral-300">
                                                 {{ $trashed->member->no_kartu_member }}
                                             </span>
                                         @endif
                                     </div>
 
-                                    <p class="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
-                                        <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                        <span>Diarsipkan: <strong class="font-semibold text-slate-700">{{ $trashed->deleted_at?->format('d/m/Y H:i') ?? '-' }}</strong></span>
+                                    <p class="text-[11px] text-neutral-600 pt-0.5">
+                                        Diarsipkan: <strong class="font-semibold text-neutral-900">{{ $trashed->deleted_at?->format('d/m/Y H:i') ?? '-' }}</strong>
                                     </p>
                                 </div>
                             </div>
 
-                            <div class="flex sm:justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-teal-200/60">
+                            <div class="flex sm:justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-200">
                                 @if ($canRestore)
                                     <form action="{{ route('admin.users.restore', $trashed->id) }}"
                                           method="POST"
@@ -407,7 +418,7 @@
                                           data-user-name="{{ $trashed->nama ?? 'akun ini' }}"
                                           data-user-role="{{ $trashedRole }}">
                                         @csrf
-                                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer">
+                                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 active:scale-[0.99] transition cursor-pointer">
                                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
                                             </svg>
@@ -415,7 +426,7 @@
                                         </button>
                                     </form>
                                 @else
-                                    <span class="inline-flex items-center rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed">
+                                    <span class="inline-flex items-center rounded-full bg-neutral-200 px-3 py-1 text-xs font-semibold text-neutral-500 cursor-not-allowed">
                                         Terkunci
                                     </span>
                                 @endif
@@ -423,7 +434,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="rounded-2xl border border-slate-200/80 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                    <div class="rounded-2xl border border-neutral-300/90 bg-white/65 p-6 text-center text-xs text-neutral-600">
                         {{ $isAdmin
                             ? 'Tidak ada akun petugas atau member yang terhapus.'
                             : 'Tidak ada akun member yang terhapus.' }}
@@ -435,14 +446,14 @@
                 @endif
             </div>
 
-            <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 bg-slate-50/50">
-                <span class="text-[11px] text-slate-500">
+            <div class="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-300/90 px-6 py-3.5 bg-white/60">
+                <span class="text-[11px] text-neutral-600">
                     Akun yang dipulihkan akan langsung aktif kembali.
                 </span>
                 <button
                     type="button"
                     @click="closeModal()"
-                    class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+                    class="px-4 py-2 text-xs font-semibold text-neutral-800 bg-white border border-neutral-400 hover:bg-neutral-100 rounded-full transition cursor-pointer"
                 >
                     Tutup
                 </button>
@@ -450,44 +461,49 @@
         </div>
     </div>
 
-    <div class="py-8">
+    <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($successMessage)
-                <div data-flash-alert="1" class="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs sm:text-sm shadow-xs">
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">✓</span>
+                <div data-flash-alert="1" class="master-glass-card flex items-center gap-3 p-4 rounded-2xl border-emerald-500/50 text-emerald-900 text-xs sm:text-sm">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold">✓</span>
                     <span>{{ $successMessage }}</span>
                 </div>
             @endif
 
             @if ($errorMessage)
-                <div data-flash-alert="1" class="p-4 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs sm:text-sm shadow-xs">
+                <div data-flash-alert="1" class="master-glass-card p-4 rounded-2xl border-rose-500/50 text-rose-900 text-xs sm:text-sm">
                     {{ $errorMessage }}
                 </div>
             @endif
 
-            <div class="bg-white shadow-xs sm:rounded-2xl border border-slate-200/80 overflow-hidden">
-                <div class="h-1 w-full bg-gradient-to-r from-indigo-500/80 via-sky-400/80 to-emerald-400/80"></div>
-
-                <div class="p-6 space-y-4">
+            <div class="master-glass-card rounded-2xl overflow-hidden text-neutral-950">
+                <div class="p-4 sm:p-6 space-y-4">
                     <!-- Bagian atas tabel -->
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <form id="form-search-users" method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col sm:flex-row gap-2.5">
+                        <form id="form-search-users" method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col sm:flex-row gap-2">
                             <input type="hidden" id="input-tab-users" name="tab" value="{{ $tab }}">
-                            <x-text-input
-                                id="input-search-users"
-                                type="text"
-                                name="search"
-                                value="{{ $search }}"
-                                placeholder="Cari nama, email, no. kartu, atau telp..."
-                                class="w-full sm:w-80 rounded-xl text-sm"
-                                autocomplete="off"
-                            />
-                            <x-secondary-button id="btn-search-users" type="submit" class="rounded-xl">Cari</x-secondary-button>
+                            <div class="relative w-full sm:w-80">
+                                <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.35-5.15a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+                                </svg>
+                                <input
+                                    id="input-search-users"
+                                    type="text"
+                                    name="search"
+                                    value="{{ $search }}"
+                                    placeholder="Cari nama, email, no. kartu, atau telp..."
+                                    class="master-glass-input w-full rounded-full py-2 pl-10 pr-4 text-sm placeholder:text-neutral-400 focus:outline-none transition"
+                                    autocomplete="off"
+                                />
+                            </div>
+                            <button id="btn-search-users" type="submit" class="rounded-full bg-neutral-950 px-5 py-2 text-xs font-semibold text-white hover:bg-neutral-800 transition justify-center shrink-0 cursor-pointer">
+                                Cari
+                            </button>
                             <a
                                 id="btn-reset-search-users"
                                 href="{{ route('admin.users.index', ['tab' => $tab]) }}"
                                 style="display: {{ $search !== '' ? 'inline-flex' : 'none' }};"
-                                class="items-center justify-center px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 uppercase hover:bg-slate-200 transition"
+                                class="items-center justify-center px-4 py-2 rounded-full bg-white border border-neutral-400 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 transition shrink-0"
                             >
                                 Reset
                             </a>
@@ -496,7 +512,7 @@
                         @if ($isAdmin && $tab === 'staff')
                             <a
                                 href="{{ route('admin.users.staff.create') }}"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-xs hover:bg-indigo-700 active:scale-[0.99] transition"
+                                class="inline-flex items-center justify-center gap-2 rounded-full bg-neutral-950 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-neutral-800 active:scale-[0.99] transition shrink-0"
                             >
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -506,7 +522,7 @@
                         @else
                             <a
                                 href="{{ route('admin.users.create-member') }}"
-                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white shadow-xs hover:bg-emerald-700 active:scale-[0.99] transition"
+                                class="inline-flex items-center justify-center gap-2 rounded-full bg-neutral-950 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-neutral-800 active:scale-[0.99] transition shrink-0"
                             >
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -519,9 +535,9 @@
                     <div id="users-table-container" class="space-y-4">
                         @if ($isAdmin && $tab === 'staff')
                             <!-- Tabel Staff (Hanya Admin) -->
-                            <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+                            <div class="overflow-x-auto rounded-xl border border-neutral-300/90 bg-white/75">
+                                <table class="min-w-full divide-y divide-neutral-300 text-sm">
+                                    <thead class="bg-neutral-100/90 text-neutral-700 text-xs font-semibold">
                                         <tr>
                                             <th class="px-4 py-3 text-left">Nama</th>
                                             <th class="px-4 py-3 text-left">Email</th>
@@ -530,7 +546,7 @@
                                             <th class="px-4 py-3 text-right">Aksi</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-slate-200/80 bg-white">
+                                    <tbody class="divide-y divide-neutral-200/90 bg-white/65">
                                         @forelse ($staffUsers as $user)
                                             @php
                                                 $isActive = ($user->status ?? 'active') === 'active';
@@ -538,16 +554,16 @@
                                                 $isSelf = (int) auth()->id() === (int) $user->id;
                                                 $canSoftDelete = $roleName === 'petugas' && ! $isSelf;
                                             @endphp
-                                            <tr class="hover:bg-indigo-50/25 transition-colors">
-                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
-                                                <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
+                                            <tr class="hover:bg-white/95 transition-colors">
+                                                <td class="px-4 py-3 font-semibold text-neutral-950">{{ $user->nama }}</td>
+                                                <td class="px-4 py-3 text-neutral-700">{{ $user->email }}</td>
                                                 <td class="px-4 py-3">
-                                                    <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 uppercase">
+                                                    <span class="inline-flex items-center rounded-full bg-neutral-950 px-2.5 py-0.5 text-xs font-mono font-semibold text-white uppercase">
                                                         {{ $user->role?->role ?? '-' }}
                                                     </span>
                                                 </td>
                                                 <td class="px-4 py-3">
-                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-rose-100 text-rose-800 border border-rose-300' }}">
                                                         {{ $isActive ? 'Aktif' : 'Nonaktif' }}
                                                     </span>
                                                 </td>
@@ -556,7 +572,7 @@
                                                         <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'staff']) }}"
                                                            title="Edit Staff"
                                                            aria-label="Edit Staff"
-                                                           class="user-action-btn inline-flex items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200/80 p-2 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition">
+                                                           class="user-action-btn inline-flex items-center justify-center rounded-full bg-white border border-neutral-400 p-2 text-neutral-800 hover:bg-neutral-100 active:scale-95 transition">
                                                             <svg class="anim-user-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                                             </svg>
@@ -573,14 +589,14 @@
                                                                 <button type="submit"
                                                                         title="Hapus"
                                                                         aria-label="Hapus"
-                                                                        class="user-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                        class="user-action-btn inline-flex items-center justify-center rounded-full bg-rose-50 border border-rose-300 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
                                                                     <svg class="anim-user-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                                                                     </svg>
                                                                 </button>
                                                             </form>
                                                         @else
-                                                            <span class="inline-flex items-center justify-center rounded-lg bg-slate-100 border border-slate-200/80 p-2 text-slate-400 cursor-not-allowed"
+                                                            <span class="inline-flex items-center justify-center rounded-full bg-neutral-100 border border-neutral-300 p-2 text-neutral-400 cursor-not-allowed"
                                                                   title="Akun Admin atau akun sendiri tidak dapat dihapus"
                                                                   aria-label="Terkunci">
                                                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -593,7 +609,7 @@
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="5" class="px-4 py-8 text-center text-slate-500 text-sm">
+                                                <td colspan="5" class="px-4 py-8 text-center text-neutral-500 text-sm">
                                                     Belum ada data admin atau petugas.
                                                 </td>
                                             </tr>
@@ -607,9 +623,9 @@
                             @endif
                         @else
                             <!-- Tabel Member (Bisa diakses Admin & Petugas) -->
-                            <div class="overflow-x-auto rounded-xl border border-slate-200/80">
-                                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+                            <div class="overflow-x-auto rounded-xl border border-neutral-300/90 bg-white/75">
+                                <table class="min-w-full divide-y divide-neutral-300 text-sm">
+                                    <thead class="bg-neutral-100/90 text-neutral-700 text-xs font-semibold">
                                         <tr>
                                             <th class="px-4 py-3 text-left">No. Kartu</th>
                                             <th class="px-4 py-3 text-left">Nama</th>
@@ -619,7 +635,7 @@
                                             <th class="px-4 py-3 text-right">Aksi</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-slate-200/80 bg-white">
+                                    <tbody class="divide-y divide-neutral-200/90 bg-white/65">
                                         @forelse ($memberUsers as $user)
                                             @php
                                                 $isActive = ($user->status ?? 'active') === 'active';
@@ -627,17 +643,17 @@
                                                 $isSelf = (int) auth()->id() === (int) $user->id;
                                                 $canSoftDelete = $roleName !== 'admin' && ! $isSelf;
                                             @endphp
-                                            <tr class="hover:bg-indigo-50/25 transition-colors">
-                                                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
+                                            <tr class="hover:bg-white/95 transition-colors">
+                                                <td class="px-4 py-3 font-mono text-xs font-semibold text-neutral-800">
                                                     {{ $user->member?->no_kartu_member ?? '-' }}
                                                 </td>
-                                                <td class="px-4 py-3 font-medium text-slate-900">{{ $user->nama }}</td>
-                                                <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
-                                                <td class="px-4 py-3 text-slate-700">
+                                                <td class="px-4 py-3 font-semibold text-neutral-950">{{ $user->nama }}</td>
+                                                <td class="px-4 py-3 text-neutral-700">{{ $user->email }}</td>
+                                                <td class="px-4 py-3 text-neutral-800">
                                                     <strong>{{ $user->member?->limit_pinjam_buku ?? 3 }}</strong> buku
                                                 </td>
                                                 <td class="px-4 py-3">
-                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-rose-100 text-rose-800 border border-rose-300' }}">
                                                         {{ $isActive ? 'Aktif' : 'Nonaktif' }}
                                                     </span>
                                                 </td>
@@ -646,7 +662,7 @@
                                                         <a href="{{ route('admin.users.edit', ['user' => $user, 'type' => 'member']) }}"
                                                            title="Edit Member"
                                                            aria-label="Edit Member"
-                                                           class="user-action-btn inline-flex items-center justify-center rounded-lg bg-emerald-50 border border-emerald-200/80 p-2 text-emerald-700 hover:bg-emerald-100 active:scale-95 transition">
+                                                           class="user-action-btn inline-flex items-center justify-center rounded-full bg-white border border-neutral-400 p-2 text-neutral-800 hover:bg-neutral-100 active:scale-95 transition">
                                                             <svg class="anim-user-edit h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                                             </svg>
@@ -663,14 +679,14 @@
                                                                 <button type="submit"
                                                                         title="Hapus"
                                                                         aria-label="Hapus"
-                                                                        class="user-action-btn inline-flex items-center justify-center rounded-lg bg-rose-50 border border-rose-200/80 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
+                                                                        class="user-action-btn inline-flex items-center justify-center rounded-full bg-rose-50 border border-rose-300 p-2 text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer">
                                                                     <svg class="anim-user-delete h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                                                                     </svg>
                                                                 </button>
                                                             </form>
                                                         @else
-                                                            <span class="inline-flex items-center justify-center rounded-lg bg-slate-100 border border-slate-200/80 p-2 text-slate-400 cursor-not-allowed"
+                                                            <span class="inline-flex items-center justify-center rounded-full bg-neutral-100 border border-neutral-300 p-2 text-neutral-400 cursor-not-allowed"
                                                                   title="Akun Admin tidak dapat dihapus"
                                                                   aria-label="Terkunci">
                                                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -683,7 +699,7 @@
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="6" class="px-4 py-8 text-center text-slate-500 text-sm">
+                                                <td colspan="6" class="px-4 py-8 text-center text-neutral-500 text-sm">
                                                     Belum ada data member.
                                                 </td>
                                             </tr>
@@ -708,7 +724,7 @@
             window.__adminUsersPageInitialized = true;
             window.__shownFlashKeys = window.__shownFlashKeys || new Set();
 
-            function showFlashOnce(token, message, title = 'Berhasil!', icon = 'success', confirmColor = '#4f46e5') {
+            function showFlashOnce(token, message, title = 'Berhasil!', icon = 'success', confirmColor = '#059669') {
                 if (!message || typeof Swal === 'undefined') return;
                 const cleanMsg = String(message).trim();
                 if (!cleanMsg) return;
@@ -746,7 +762,7 @@
                     text: options.text,
                     icon: options.icon || 'question',
                     showCancelButton: true,
-                    confirmButtonColor: options.confirmColor || '#4f46e5',
+                    confirmButtonColor: options.confirmColor || '#0a0a0a',
                     cancelButtonColor: '#64748b',
                     confirmButtonText: options.confirmText || 'Ya, Lanjutkan',
                     cancelButtonText: 'Batal'
@@ -838,7 +854,7 @@
                                 title: `Setujui ${memberName}?`,
                                 text: 'Pendaftaran member akan disetujui dan akun diaktifkan.',
                                 icon: 'question',
-                                confirmColor: '#4f46e5',
+                                confirmColor: '#059669',
                                 confirmText: 'Ya, Setujui',
                                 fallbackText: `Setujui pendaftaran ${memberName}?`,
                                 beforeSubmit: () => {
@@ -958,13 +974,13 @@
                 bindActionForms();
 
                 const flashToken = @json($flashToken);
-                const successEl = document.querySelector('[data-flash-alert="1"].bg-emerald-50\\/90');
+                const successEl = document.querySelector('[data-flash-alert="1"].border-emerald-500\\/50');
                 const flashSuccess = successEl ? successEl.textContent.replace('✓', '').trim() : @json($successMessage);
                 if (flashSuccess) {
-                    showFlashOnce(flashToken, flashSuccess, 'Berhasil!', 'success', '#4f46e5');
+                    showFlashOnce(flashToken, flashSuccess, 'Berhasil!', 'success', '#059669');
                 }
 
-                const errorEl = document.querySelector('[data-flash-alert="1"].bg-rose-50\\/90');
+                const errorEl = document.querySelector('[data-flash-alert="1"].border-rose-500\\/50');
                 const flashError = errorEl ? errorEl.textContent.trim() : @json($errorMessage);
                 if (flashError) {
                     showFlashOnce(flashToken, flashError, 'Gagal!', 'error', '#e11d48');
