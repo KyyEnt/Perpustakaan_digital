@@ -29,20 +29,25 @@ Route::get('/', function () {
 // Dashboard umum / Redirect otomatis berdasarkan role setelah login
 Route::get('/dashboard', function () {
     $user = Auth::user();
-    $roleName =$user->role->role ?? '';
+    $roleName = $user->role->role ?? '';
 
-    if ($roleName === 'admin') { return redirect()->route('admin.dashboard'); } elseif ($roleName === 'petugas') {
-        return redirect()->route('petugas.dashboard');
-    } else {
-        return redirect()->route('member.dashboard');
+    if ($roleName === 'admin') {
+        return redirect()->route('admin.dashboard');
     }
+
+    if ($roleName === 'petugas') {
+        return redirect()->route('petugas.dashboard');
+    }
+
+    return redirect()->route('member.dashboard');
 })->middleware(['auth'])->name('dashboard');
 
 // ==========================================
 // 1. ROUTE KHUSUS MEMBER / ANGGOTA
 // ==========================================
 Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->group(function () {
-    Route::get('/dashboard', function (Request $request) {$user = Auth::user();
+    Route::get('/dashboard', function (Request $request) {
+        $user = Auth::user();
 
         $member = Member::query()
             ->with('user')
@@ -50,9 +55,9 @@ Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->
             ->whereNull('deleted_at')
             ->first();
 
-        $search = trim((string)$request->query('q', ''));
-        $selectedCategoryId =$request->query('category');
-        $selectedPublisherId =$request->query('publisher');
+        $search = trim((string) $request->query('q', ''));
+        $selectedCategoryId = $request->query('category');
+        $selectedPublisherId = $request->query('publisher');
 
         $loanCountsSubquery = DB::table('detail_peminjaman')
             ->join('eksemplar_buku', 'detail_peminjaman.id_eksemplar', '=', 'eksemplar_buku.id')
@@ -61,50 +66,55 @@ Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->
 
         $baseBooksQuery = Book::query()
             ->with(['authors', 'publisher', 'categories', 'ebook'])
-            ->leftJoinSub($loanCountsSubquery, 'loan_stats', function ($join) {$join->on('books.id', '=', 'loan_stats.id_buku');
+            ->leftJoinSub($loanCountsSubquery, 'loan_stats', function ($join) {
+                $join->on('books.id', '=', 'loan_stats.id_buku');
             })
             ->whereNull('books.deleted_at')
             ->select('books.*', DB::raw('COALESCE(loan_stats.total_dipinjam, 0) as total_dipinjam'));
 
-        if ($search !== '') {$baseBooksQuery->where(function ($q) use ($search) {
-                $q->where('books.judul', 'like', "\%{$search}%")
+        if ($search !== '') {
+            $baseBooksQuery->where(function ($q) use ($search) {
+                $q->where('books.judul', 'like', "%{$search}%")
                     ->orWhere('books.isbn', 'like', "%{$search}%")
                     ->orWhereHas('authors', function ($aq) use ($search) {
-                        $aq->where('nama_penulis', 'like', "\%{$search}%");
+                        $aq->where('nama_penulis', 'like', "%{$search}%");
                     });
             });
         }
 
-        if (!empty($selectedCategoryId)) {$baseBooksQuery->whereHas('categories', function ($cq) use ($selectedCategoryId) {
-                $cq->where('categories.id',$selectedCategoryId);
+        if (! empty($selectedCategoryId)) {
+            $baseBooksQuery->whereHas('categories', function ($cq) use ($selectedCategoryId) {
+                $cq->where('categories.id', $selectedCategoryId);
             });
         }
 
-        if (!empty($selectedPublisherId)) {
-            $baseBooksQuery->where('books.publisher_id',$selectedPublisherId);
+        if (! empty($selectedPublisherId)) {
+            $baseBooksQuery->where('books.publisher_id', $selectedPublisherId);
         }
 
-        $filteredBooks = (clone$baseBooksQuery)
+        $filteredBooks = (clone $baseBooksQuery)
             ->orderByDesc('books.id')
             ->take(18)
             ->get();
 
-        $bestSellerBooks = (clone$baseBooksQuery)
+        $bestSellerBooks = (clone $baseBooksQuery)
             ->orderByDesc('total_dipinjam')
             ->orderByDesc('books.id')
             ->take(12)
             ->get();
 
-        $newArrivalBooks = (clone$baseBooksQuery)
+        $newArrivalBooks = (clone $baseBooksQuery)
             ->orderByDesc('books.created_at')
             ->orderByDesc('books.id')
             ->take(12)
             ->get();
 
         $categories = Category::query()
-            ->with(['books' => function ($q) {$q->whereNull('books.deleted_at')->latest('books.id')->take(3);
+            ->with(['books' => function ($q) {
+                $q->whereNull('books.deleted_at')->latest('books.id')->take(3);
             }])
-            ->withCount(['books' => function ($q) {$q->whereNull('books.deleted_at');
+            ->withCount(['books' => function ($q) {
+                $q->whereNull('books.deleted_at');
             }])
             ->orderByDesc('books_count')
             ->get();
@@ -124,7 +134,8 @@ Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->
         $activeLoansCount = 0;
         $unpaidFinesTotal = 0.0;
 
-        if ($member) {$activeLoansCount = Loan::query()
+        if ($member) {
+            $activeLoansCount = Loan::query()
                 ->where('id_member', $member->id)
                 ->where('status', 'aktif')
                 ->count();
@@ -157,7 +168,7 @@ Route::middleware(['auth', 'role:anggota'])->prefix('member')->name('member.')->
 
     Route::get('/books', [BookController::class, 'index'])->name('books.index');
     Route::get('/loans/history', [LoanController::class, 'memberHistory'])->name('loans.history');
-    Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
+    Route::get('/ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
 });
 
 // ==========================================
@@ -239,10 +250,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     })->name('dashboard');
 
     // Manajemen Staf khusus admin
-    Route::get('users/staff/create', [AdminUserController::class, 'createStaff'])->name('users.staff.create');
-    Route::post('users/staff', [AdminUserController::class, 'storeStaff'])->name('users.staff.store');
-    Route::get('users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
-    Route::put('users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+    Route::get('/users/staff/create', [AdminUserController::class, 'createStaff'])->name('users.staff.create');
+    Route::post('/users/staff', [AdminUserController::class, 'storeStaff'])->name('users.staff.store');
+    Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
 });
 
 // ==========================================
@@ -250,19 +261,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 // ==========================================
 Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     // Lihat Daftar User / Member & Hapus User (Soft Delete)
-    Route::get('users', [AdminUserController::class, 'index'])->name('admin.users.index');
-    Route::delete('users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
-    Route::post('users/{id}/restore', [AdminUserController::class, 'restore'])->name('admin.users.restore');
+    Route::get('/users', [AdminUserController::class, 'index'])->name('admin.users.index');
+    Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
+    Route::post('/users/{id}/restore', [AdminUserController::class, 'restore'])->name('admin.users.restore');
 
     // Tambah Member Baru (Admin & Petugas)
     Route::get('/users/create-member', [AdminUserController::class, 'createMember'])->name('admin.users.create-member');
     Route::post('/users/store-member', [AdminUserController::class, 'storeMember'])->name('admin.users.store-member');
-    
 
     // Persetujuan Member Baru
-    Route::get('member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
-    Route::post('member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('admin.member.approve');
-    Route::delete('member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('admin.member.reject');
+    Route::get('/member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
+    Route::post('/member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('admin.member.approve');
+    Route::delete('/member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('admin.member.reject');
 
     // Sirkulasi
     Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
@@ -276,21 +286,24 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::get('/fines', [LoanController::class, 'finesIndex'])->name('fines.index');
     Route::patch('/fines/{fine}/pay', [LoanController::class, 'payFine'])->name('fines.pay');
 
-    // Katalog Buku & Eksemplar (digabung ke BookController)
+    // Master Data
     Route::resource('authors', AuthorController::class)->except(['create', 'show', 'edit']);
     Route::resource('publishers', PublisherController::class)->except(['create', 'show', 'edit']);
     Route::resource('categories', CategoryController::class)->except(['create', 'show', 'edit']);
     Route::resource('racks', RackController::class)->except(['create', 'show', 'edit']);
 
-    Route::get('ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
+    // E-Book
+    Route::get('/ebooks/{ebook}/download', [EbookController::class, 'download'])->name('ebooks.download');
     Route::resource('ebooks', EbookController::class)->except(['create', 'show', 'edit', 'update']);
 
-    Route::post('books/{book}/copies/bulk', [BookController::class, 'bulkStoreCopies'])->name('books.copies.bulk-store');
-    Route::put('books/{book}/copies/{copy}', [BookController::class, 'updateCopy'])->name('books.copies.update');
-    Route::delete('books/{book}/copies/{copy}', [BookController::class, 'destroyCopy'])->name('books.copies.destroy');
-    Route::delete('books/{book}/copies/bulk', [BookController::class, 'bulkDestroyCopies'])->name('books.copies.bulk-destroy');
-    Route::delete('books/{book}/copies/bulk-by-count', [BookController::class, 'bulkDestroyCopiesByCount'])->name('books.copies.bulk-destroy-by-count');
+    // Eksemplar Buku (letakkan rute statis di atas rute {copy} / {book})
+    Route::post('/books/{book}/copies/bulk', [BookController::class, 'bulkStoreCopies'])->name('books.copies.bulk-store');
+    Route::delete('/books/{book}/copies/bulk', [BookController::class, 'bulkDestroyCopies'])->name('books.copies.bulk-destroy');
+    Route::delete('/books/{book}/copies/bulk-by-count', [BookController::class, 'bulkDestroyCopiesByCount'])->name('books.copies.bulk-destroy-by-count');
+    Route::put('/books/{book}/copies/{copy}', [BookController::class, 'updateCopy'])->name('books.copies.update');
+    Route::delete('/books/{book}/copies/{copy}', [BookController::class, 'destroyCopy'])->name('books.copies.destroy');
 
+    // Katalog Buku
     Route::resource('books', BookController::class);
 });
 

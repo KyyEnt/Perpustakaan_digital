@@ -1,26 +1,26 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Tambah Member Baru
-            </h2>
+        <h2 class="font-semibold text-xl text-neutral-950 tracking-tight leading-tight">
+            Tambah Akun Member
+        </h2>
+    </x-slot>
 
-            <div class="flex flex-wrap items-center justify-end gap-3">
-                <a
-                    href="{{ route('admin.users.index', ['tab' => 'member']) }}"
-                    class="inline-flex items-center gap-2 rounded-full border border-neutral-400 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-100 hover:text-neutral-950"
-                >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-                    </svg>
-                    <span>Kembali</span>
-                </a>
-            </div>
-        </div>
+    <x-slot name="headerActions">
+        <a href="{{ route('admin.users.index', ['tab' => 'member']) }}"
+           class="inline-flex items-center gap-2 rounded-full bg-white border border-neutral-400 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 active:scale-[0.99] transition">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            <span>Kembali</span>
+        </a>
     </x-slot>
 
     <style>
-        .member-form-glass {
+        .swal2-container {
+            z-index: 100000 !important;
+        }
+
+        .master-glass-card {
             background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.68));
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
@@ -30,7 +30,7 @@
                 inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
         }
 
-        .member-form-input {
+        .master-glass-input {
             background: rgba(255, 255, 255, 0.92);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
@@ -38,128 +38,95 @@
             color: #0a0a0a;
         }
 
-        .member-form-input:focus {
+        .master-glass-input:focus {
             background: rgba(255, 255, 255, 1);
             border-color: #0a0a0a;
             --tw-ring-color: rgba(10, 10, 10, 0.18);
         }
     </style>
 
-    <div class="py-6 sm:py-8">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <form method="POST" action="{{ route('admin.users.store-member') }}" autocomplete="off" class="space-y-5">
-                @csrf
+    <div class="py-7 sm:py-9">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            @if ($errors->any())
+                <div data-flash-alert="1" class="master-glass-card p-4 rounded-2xl border-rose-500/50 text-rose-900 text-xs sm:text-sm">
+                    <ul class="list-disc list-inside space-y-1">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
-                <!-- Bagian 1: Identitas & Status Akun -->
-                <div class="member-form-glass rounded-2xl p-5 sm:p-6 space-y-5">
-                    <div class="flex items-center gap-3 border-b border-neutral-300/90 pb-4">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-950 text-white shrink-0">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h3 class="text-sm font-semibold text-neutral-950">Informasi Akun & Identitas Member</h3>
-                            <p class="text-xs text-neutral-600">Masukkan data akun dan keanggotaan perpustakaan. Tanda <span class="font-bold text-rose-600">*</span> menandakan wajib diisi.</p>
-                        </div>
+            <div class="master-glass-card rounded-2xl p-6 sm:p-7 text-neutral-950 space-y-6">
+                <div class="pb-4 border-b border-neutral-300/80">
+                    <h3 class="text-base font-bold text-neutral-950">Informasi Akun Member</h3>
+                    <p class="text-xs text-neutral-500 mt-0.5">
+                        Lengkapi data akun, keanggotaan, dan batas peminjaman member baru. Tanda <span class="text-rose-600 font-bold">*</span> wajib diisi.
+                    </p>
+                </div>
+
+                <form id="form-create-member" method="POST" action="{{ route('admin.users.store-member') }}" autocomplete="off" class="space-y-5">
+                    @csrf
+
+                    <div>
+                        <label for="nama" class="block text-xs font-semibold text-neutral-800">
+                            Nama Lengkap <span class="text-rose-600 font-bold">*</span>
+                        </label>
+                        <x-text-input id="nama" name="nama" type="text"
+                                      :value="old('nama')" placeholder="Masukkan nama lengkap member"
+                                      class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
+                        @error('nama')
+                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="email" class="block text-xs font-semibold text-neutral-800">
+                            Email <span class="text-rose-600 font-bold">*</span>
+                        </label>
+                        <x-text-input id="email" name="email" type="email"
+                                      :value="old('email')" placeholder="contoh@perpustakaan.id"
+                                      class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
+                        @error('email')
+                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="nama" class="block text-xs font-semibold text-neutral-900">
-                                Nama Lengkap <span class="text-rose-600 font-bold">*</span>
+                            <label for="no_kartu_member" class="block text-xs font-semibold text-neutral-800">
+                                Nomor Kartu Member
                             </label>
-                            <input
-                                id="nama"
-                                type="text"
-                                name="nama"
-                                value="{{ old('nama') }}"
-                                placeholder="Masukkan nama lengkap member..."
-                                autocomplete="off"
-                                required
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm placeholder:text-neutral-400 focus:outline-none transition"
-                            />
-                            @error('nama')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="email" class="block text-xs font-semibold text-neutral-900">
-                                Email <span class="text-rose-600 font-bold">*</span>
-                            </label>
-                            <input
-                                id="email"
-                                type="email"
-                                name="email"
-                                value="{{ old('email') }}"
-                                placeholder="contoh@email.com"
-                                autocomplete="off"
-                                required
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm placeholder:text-neutral-400 focus:outline-none transition"
-                            />
-                            @error('email')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="no_kartu_member" class="block text-xs font-semibold text-neutral-900">
-                                Nomor Kartu Member (Otomatis)
-                            </label>
-                            <input
-                                id="no_kartu_member"
-                                type="text"
-                                name="no_kartu_member"
-                                value="{{ $suggestedCardNumber ?? '' }}"
-                                readonly
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm font-mono bg-neutral-100/90 text-neutral-700 cursor-not-allowed focus:outline-none"
-                            />
-                            <p class="mt-1 text-[11px] text-neutral-600">Dibuat otomatis oleh sistem.</p>
+                            <input id="no_kartu_member" name="no_kartu_member" type="text"
+                                   value="{{ old('no_kartu_member', $suggestedCardNumber ?? '') }}" readonly
+                                   class="mt-1.5 block w-full rounded-xl border border-neutral-300/90 bg-white/75 py-2.5 px-3.5 text-sm font-mono font-semibold text-neutral-700 cursor-not-allowed focus:outline-none" />
                             @error('no_kartu_member')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
 
                         <div>
-                            <label for="status" class="block text-xs font-semibold text-neutral-900">
+                            <label for="status" class="block text-xs font-semibold text-neutral-800">
                                 Status Akun <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <select
-                                id="status"
-                                name="status"
-                                required
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm font-medium focus:outline-none transition cursor-pointer"
-                            >
-                                <option value="active" @selected(old('status', 'active') === 'active')>Aktif (active)</option>
-                                <option value="inactive" @selected(old('status') === 'inactive')>Nonaktif (inactive)</option>
+                            <select id="status" name="status" required
+                                    class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-medium text-neutral-950 focus:outline-none cursor-pointer">
+                                <option value="active" @selected(old('status', 'active') === 'active')>Aktif</option>
+                                <option value="inactive" @selected(old('status') === 'inactive')>Nonaktif</option>
                             </select>
                             @error('status')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
                     </div>
-                </div>
-
-                <!-- Bagian 2: Profil Keanggotaan & Kontak -->
-                <div class="member-form-glass rounded-2xl p-5 sm:p-6 space-y-5">
-                    <div>
-                        <h3 class="text-sm font-semibold text-neutral-950">Profil & Ketentuan Peminjaman</h3>
-                        <p class="text-xs text-neutral-600">Lengkapi detail kontak, alamat, dan batas pinjam buku member.</p>
-                    </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label for="jenis_kelamin" class="block text-xs font-semibold text-neutral-900">
+                            <label for="jenis_kelamin" class="block text-xs font-semibold text-neutral-800">
                                 Jenis Kelamin
                             </label>
-                            <select
-                                id="jenis_kelamin"
-                                name="jenis_kelamin"
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm font-medium focus:outline-none transition cursor-pointer"
-                            >
+                            <select id="jenis_kelamin" name="jenis_kelamin"
+                                    class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-medium text-neutral-950 focus:outline-none cursor-pointer">
                                 <option value="">-- Pilih --</option>
                                 <option value="L" @selected(old('jenis_kelamin') === 'L')>Laki-laki (L)</option>
                                 <option value="P" @selected(old('jenis_kelamin') === 'P')>Perempuan (P)</option>
@@ -170,36 +137,24 @@
                         </div>
 
                         <div>
-                            <label for="limit_pinjam_buku" class="block text-xs font-semibold text-neutral-900">
-                                Limit Pinjam Buku
+                            <label for="limit_pinjam_buku" class="block text-xs font-semibold text-neutral-800">
+                                Limit Pinjam Buku <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <input
-                                id="limit_pinjam_buku"
-                                type="number"
-                                name="limit_pinjam_buku"
-                                min="1"
-                                max="50"
-                                value="{{ old('limit_pinjam_buku', 3) }}"
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm font-mono focus:outline-none transition"
-                            />
+                            <input id="limit_pinjam_buku" name="limit_pinjam_buku" type="number" min="1" max="50"
+                                   value="{{ old('limit_pinjam_buku', 3) }}" required
+                                   class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-mono focus:outline-none" />
                             @error('limit_pinjam_buku')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
 
                         <div>
-                            <label for="no_telp" class="block text-xs font-semibold text-neutral-900">
+                            <label for="no_telp" class="block text-xs font-semibold text-neutral-800">
                                 No. Telepon
                             </label>
-                            <input
-                                id="no_telp"
-                                type="text"
-                                name="no_telp"
-                                value="{{ old('no_telp') }}"
-                                placeholder="08xxxxxxxxxx"
-                                autocomplete="off"
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm font-mono placeholder:font-sans placeholder:text-neutral-400 focus:outline-none transition"
-                            />
+                            <input id="no_telp" name="no_telp" type="text"
+                                   value="{{ old('no_telp') }}" placeholder="08xxxxxxxxxx"
+                                   class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-mono placeholder:font-sans placeholder:text-neutral-400 focus:outline-none" />
                             @error('no_telp')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
@@ -207,82 +162,97 @@
                     </div>
 
                     <div>
-                        <label for="alamat" class="block text-xs font-semibold text-neutral-900">
+                        <label for="alamat" class="block text-xs font-semibold text-neutral-800">
                             Alamat
                         </label>
-                        <textarea
-                            id="alamat"
-                            name="alamat"
-                            rows="2"
-                            placeholder="Tuliskan alamat lengkap member..."
-                            autocomplete="off"
-                            class="member-form-input mt-1.5 w-full rounded-xl p-3 text-sm placeholder:text-neutral-400 focus:outline-none transition"
-                        >{{ old('alamat') }}</textarea>
+                        <textarea id="alamat" name="alamat" rows="2" placeholder="Tuliskan alamat lengkap member"
+                                  class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none">{{ old('alamat') }}</textarea>
                         @error('alamat')
                             <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                         @enderror
                     </div>
-                </div>
-
-                <!-- Bagian 3: Keamanan Akun -->
-                <div class="member-form-glass rounded-2xl p-5 sm:p-6 space-y-5">
-                    <div>
-                        <h3 class="text-sm font-semibold text-neutral-950">Keamanan Akun</h3>
-                        <p class="text-xs text-neutral-600">Tetapkan password awal untuk login akun member.</p>
-                    </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="password" class="block text-xs font-semibold text-neutral-900">
+                            <label for="password" class="block text-xs font-semibold text-neutral-800">
                                 Password <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <input
-                                id="password"
-                                type="password"
-                                name="password"
-                                placeholder="Minimal 8 karakter"
-                                autocomplete="new-password"
-                                required
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm placeholder:text-neutral-400 focus:outline-none transition"
-                            />
+                            <x-text-input id="password" name="password" type="password"
+                                          placeholder="Minimal 8 karakter"
+                                          class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
                             @error('password')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
 
                         <div>
-                            <label for="password_confirmation" class="block text-xs font-semibold text-neutral-900">
+                            <label for="password_confirmation" class="block text-xs font-semibold text-neutral-800">
                                 Konfirmasi Password <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <input
-                                id="password_confirmation"
-                                type="password"
-                                name="password_confirmation"
-                                placeholder="Ulangi password"
-                                autocomplete="new-password"
-                                required
-                                class="member-form-input mt-1.5 w-full rounded-xl text-sm placeholder:text-neutral-400 focus:outline-none transition"
-                            />
+                            <x-text-input id="password_confirmation" name="password_confirmation" type="password"
+                                          placeholder="Ulangi password"
+                                          class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
                         </div>
                     </div>
-                </div>
 
-                <!-- Tombol Aksi Akhir -->
-                <div class="member-form-glass rounded-2xl px-5 py-4 flex flex-col-reverse sm:flex-row items-center justify-end gap-3">
-                    <a
-                        href="{{ route('admin.users.index', ['tab' => 'member']) }}"
-                        class="inline-flex w-full sm:w-auto items-center justify-center rounded-full border border-neutral-400 bg-white px-5 py-2.5 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-100 hover:text-neutral-950"
-                    >
-                        Batal
-                    </a>
-                    <button
-                        type="submit"
-                        class="inline-flex w-full sm:w-auto items-center justify-center rounded-full bg-neutral-950 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-neutral-800 active:scale-[0.99] cursor-pointer"
-                    >
-                        Simpan Member
-                    </button>
-                </div>
-            </form>
+                    <div class="pt-4 border-t border-neutral-300/80 flex justify-end gap-2.5">
+                        <a href="{{ route('admin.users.index', ['tab' => 'member']) }}"
+                           class="px-4 py-2.5 rounded-full bg-white border border-neutral-400 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 transition">
+                            Batal
+                        </a>
+                        <button type="submit"
+                                class="inline-flex items-center gap-2 rounded-full bg-neutral-950 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-neutral-800 active:scale-[0.99] transition cursor-pointer">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            <span>Simpan Member</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            if (window.__createMemberPageInitialized) return;
+            window.__createMemberPageInitialized = true;
+
+            function cleanupBeforeCache() {
+                document.querySelectorAll('[data-flash-alert="1"]').forEach((el) => el.remove());
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+            }
+
+            function initCreateMemberPage() {
+                const form = document.getElementById('form-create-member');
+                if (!form || form.dataset.bound) return;
+                form.dataset.bound = '1';
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    if (typeof Swal === 'undefined') {
+                        if (confirm('Simpan akun member baru ini?')) form.submit();
+                        return;
+                    }
+
+                    Swal.fire({
+                        title: 'Simpan akun member?',
+                        text: 'Pastikan data nama, email, dan status akun sudah benar.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: '#0a0a0a',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Simpan',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) form.submit();
+                    });
+                });
+            }
+
+            document.addEventListener('turbo:load', initCreateMemberPage);
+            document.addEventListener('DOMContentLoaded', initCreateMemberPage);
+            document.addEventListener('turbo:before-cache', cleanupBeforeCache);
+        })();
+    </script>
 </x-app-layout>

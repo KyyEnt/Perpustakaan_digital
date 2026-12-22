@@ -4,6 +4,22 @@
 @php
     $appName = config('app.name', 'Perpustakaan Digital');
 
+    $isMemberRoute = request()->routeIs([
+        'admin.users.create-member',
+        'admin.users.store-member',
+        'admin.users.edit-member',
+        'admin.users.update-member',
+        'admin.users.member.*',
+    ]);
+
+    $isStaffRoute = request()->routeIs([
+        'admin.users.staff.*',
+        'admin.users.create-staff',
+        'admin.users.store-staff',
+        'admin.users.edit-staff',
+        'admin.users.update-staff',
+    ]);
+
     $routeTitle = match (true) {
         request()->routeIs('admin.dashboard', 'petugas.dashboard', 'member.dashboard', 'dashboard') => 'Dashboard',
         request()->routeIs('books.*', 'member.books.*') => 'Katalog Buku',
@@ -16,6 +32,8 @@
         request()->routeIs('publishers.*') => 'Penerbit',
         request()->routeIs('categories.*') => 'Kategori Buku',
         request()->routeIs('racks.*') => 'Rak Buku',
+        $isMemberRoute => 'Tambah Akun Member',
+        $isStaffRoute => 'Tambah Akun Petugas',
         request()->routeIs('admin.users.*') => 'Pengguna',
         request()->routeIs('profile.*') => 'Pengaturan Akun',
         default => null,
@@ -123,8 +141,15 @@
 
         $isCirculationActive = request()->routeIs(['loans.*', 'returns.*', 'fines.*']);
         $isMasterActive = request()->routeIs(['authors.*', 'publishers.*', 'categories.*', 'racks.*']);
-        $isUsersActive = request()->routeIs('admin.users.*');
-        $currentUserTab = request('tab', $userRole === 'petugas' ? 'member' : 'staff');
+        $isUsersActive = request()->routeIs('admin.users.*') || $isMemberRoute || $isStaffRoute;
+
+        $activeSubTab = match (true) {
+            $isMemberRoute => 'member',
+            $isStaffRoute => 'staff',
+            request()->filled('tab') => request('tab'),
+            $userRole === 'petugas' => 'member',
+            default => 'staff',
+        };
     @endphp
 
     <div id="app-shell" class="app-shell min-h-screen flex">
@@ -243,10 +268,10 @@
                             </svg>
                         </button>
                         <div x-show="subOpen && sidebarOpen" x-cloak class="mt-1 ml-6 pl-3 border-l border-neutral-200 space-y-1 text-xs">
-                            <a href="{{ route('admin.users.index', ['tab' => 'staff']) }}" class="block px-3 py-1.5 rounded-full transition-colors {{ $isUsersActive && $currentUserTab === 'staff' ? 'bg-neutral-950 text-white font-medium' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950' }}">
+                            <a href="{{ route('admin.users.index', ['tab' => 'staff']) }}" class="block px-3 py-1.5 rounded-full transition-colors {{ $isUsersActive && $activeSubTab === 'staff' ? 'bg-neutral-950 text-white font-medium' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950' }}">
                                 Petugas
                             </a>
-                            <a href="{{ route('admin.users.index', ['tab' => 'member']) }}" class="block px-3 py-1.5 rounded-full transition-colors {{ $isUsersActive && $currentUserTab === 'member' ? 'bg-neutral-950 text-white font-medium' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950' }}">
+                            <a href="{{ route('admin.users.index', ['tab' => 'member']) }}" class="block px-3 py-1.5 rounded-full transition-colors {{ $isUsersActive && $activeSubTab === 'member' ? 'bg-neutral-950 text-white font-medium' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950' }}">
                                 Member
                             </a>
                         </div>
