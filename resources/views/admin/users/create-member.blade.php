@@ -95,11 +95,14 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="no_kartu_member" class="block text-xs font-semibold text-neutral-800">
-                                Nomor Kartu Member
+                                Nomor Kartu Member (Otomatis)
                             </label>
                             <input id="no_kartu_member" name="no_kartu_member" type="text"
-                                   value="{{ old('no_kartu_member', $suggestedCardNumber ?? '') }}" readonly
+                                   value="{{ $suggestedCardNumber ?? old('no_kartu_member', 'MBR-' . now()->format('Y') . '-001') }}" readonly
                                    class="mt-1.5 block w-full rounded-xl border border-neutral-300/90 bg-white/75 py-2.5 px-3.5 text-sm font-mono font-semibold text-neutral-700 cursor-not-allowed focus:outline-none" />
+                            <p class="mt-1 text-[11px] text-neutral-500">
+                                Format <span class="font-mono">MBR-YYYY-001</span>, otomatis reset ke <span class="font-mono">001</span> tiap ganti tahun.
+                            </p>
                             @error('no_kartu_member')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
@@ -123,9 +126,9 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label for="jenis_kelamin" class="block text-xs font-semibold text-neutral-800">
-                                Jenis Kelamin
+                                Jenis Kelamin <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <select id="jenis_kelamin" name="jenis_kelamin"
+                            <select id="jenis_kelamin" name="jenis_kelamin" required
                                     class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-medium text-neutral-950 focus:outline-none cursor-pointer">
                                 <option value="">-- Pilih --</option>
                                 <option value="L" @selected(old('jenis_kelamin') === 'L')>Laki-laki (L)</option>

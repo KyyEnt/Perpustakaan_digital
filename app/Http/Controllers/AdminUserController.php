@@ -131,9 +131,13 @@ class AdminUserController extends Controller
     public function storeStaff(Request $request): RedirectResponse
     {
         $petugasRoleId = $this->resolveRoleId('petugas', 2);
+
         $allowedStaffRoleIds = Role::query()
-            ->whereIn(DB::raw('LOWER(role)'), ['petugas'])
+            ->whereIn(DB::raw('LOWER(role)'), ['petugas', 'staff'])
             ->pluck('id')
+            ->when($petugasRoleId, fn($col) => $col->push((int) $petugasRoleId))
+            ->unique()
+            ->values()
             ->all();
 
         $roleRule = ! empty($allowedStaffRoleIds)
@@ -148,10 +152,12 @@ class AdminUserController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
+        $finalRoleId = (int) ($validated['role_id'] ?? $petugasRoleId);
+
         User::query()->create([
             'nama' => trim($validated['nama']),
             'email' => strtolower(trim($validated['email'])),
-            'role_id' => (int) ($validated['role_id'] ?? $petugasRoleId),
+            'role_id' => $finalRoleId,
             'status' => $validated['status'],
             'password' => $this->formatPasswordForUser($validated['password']),
         ]);
@@ -177,7 +183,7 @@ class AdminUserController extends Controller
             'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'limit_pinjam_buku' => ['nullable', 'integer', 'min:1', 'max:50'],
-            'jenis_kelamin' => ['nullable', 'string', Rule::in(['P', 'L'])],
+            'jenis_kelamin' => ['required', 'string', Rule::in(['P', 'L'])],
             'no_telp' => ['nullable', 'string', 'max:30'],
             'alamat' => ['nullable', 'string', 'max:500'],
         ]);
@@ -216,6 +222,7 @@ class AdminUserController extends Controller
 
         $isMemberView = $request->string('type')->toString() === 'member'
             || $user->hasRole('member')
+            || $user->hasRole('anggota')
             || $user->member !== null;
 
         if ($isMemberView) {
@@ -239,6 +246,7 @@ class AdminUserController extends Controller
         $isMember = $request->boolean('is_member')
             || $request->string('type')->toString() === 'member'
             || $user->hasRole('member')
+            || $user->hasRole('anggota')
             || $user->member !== null;
 
         if ($isMember) {
@@ -248,23 +256,25 @@ class AdminUserController extends Controller
                 'nama' => ['required', 'string', 'max:150'],
                 'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
                 'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
-                'password' => ['nullable', 'string', 'min:8'],
+                'password' => ['nullable', 'string', 'min:8', 'confirmed'],
                 'no_kartu_member' => [
                     'nullable',
                     'string',
-                    'size:10',
+                    'max:20',
+                    'regex:/^MBR-\d{4}-\d{3,}$/i',
                     Rule::unique('members', 'no_kartu_member')->ignore($existingMember?->id),
                 ],
                 'limit_pinjam_buku' => ['nullable', 'integer', 'min:1', 'max:50'],
-                'jenis_kelamin' => ['nullable', 'string', Rule::in(['P', 'L'])],
+                'jenis_kelamin' => ['required', 'string', Rule::in(['P', 'L'])],
                 'no_telp' => ['nullable', 'string', 'max:30'],
                 'alamat' => ['nullable', 'string', 'max:500'],
             ]);
 
             $memberRoleId = $this->resolveMemberRoleId();
-            $cardNumber = ! empty($validated['no_kartu_member'])
-                ? strtoupper(trim($validated['no_kartu_member']))
-                : ($existingMember?->no_kartu_member ?: $this->generateMemberCardNumber());
+            $cardNumber = $existingMember?->no_kartu_member
+                ?: (! empty($validated['no_kartu_member'])
+                    ? strtoupper(trim($validated['no_kartu_member']))
+                    : $this->generateMemberCardNumber());
 
             DB::transaction(function () use ($user, $existingMember, $validated, $memberRoleId, $cardNumber): void {
                 $userPayload = [
@@ -458,14 +468,28 @@ class AdminUserController extends Controller
      */
     private function generateMemberCardNumber(): string
     {
-        $yearSuffix = substr(date('Y'), -2);
+        $year = now()->format('Y'); // otomatis mengikuti tahun berjalan, misal 2026 -> 2027
+        $prefix = "MBR-{$year}-";
 
-        do {
-            $randomDigits = str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
-            $code = 'M' . $yearSuffix . $randomDigits;
-        } while (Member::withTrashed()->where('no_kartu_member', $code)->exists());
+        $existingCards = Member::query()
+            ->withTrashed() // hapus ->withTrashed() jika model Member tidak memakai SoftDeletes
+            ->where('no_kartu_member', 'like', $prefix . '%')
+            ->lockForUpdate()
+            ->pluck('no_kartu_member');
 
-        return $code;
+        $maxSeq = 0;
+        foreach ($existingCards as $card) {
+            if (preg_match('/^MBR-' . preg_quote($year, '/') . '-(\d+)$/i', trim((string) $card), $matches)) {
+                $seq = (int) $matches[1];
+                if ($seq > $maxSeq) {
+                    $maxSeq = $seq;
+                }
+            }
+        }
+
+        $nextSeq = $maxSeq + 1;
+
+        return $prefix . str_pad((string) $nextSeq, 3, '0', STR_PAD_LEFT);
     }
 
     /**

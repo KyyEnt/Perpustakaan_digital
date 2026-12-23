@@ -68,45 +68,23 @@
                 <form id="form-create-staff" method="POST" action="{{ route('admin.users.staff.store') }}" class="space-y-5">
                     @csrf
                     <input type="hidden" name="role_id" value="{{ old('role_id', $petugasRoleId ?? 2) }}">
-
-                    <div>
-                        <label for="nama" class="block text-xs font-semibold text-neutral-800">
-                            Nama Lengkap <span class="text-rose-600 font-bold">*</span>
-                        </label>
-                        <x-text-input id="nama" name="nama" type="text"
-                                      :value="old('nama')" placeholder="Masukkan nama lengkap petugas"
-                                      class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
-                    </div>
-
-                    <div>
-                        <label for="email" class="block text-xs font-semibold text-neutral-800">
-                            Email <span class="text-rose-600 font-bold">*</span>
-                        </label>
-                        <x-text-input id="email" name="email" type="email"
-                                      :value="old('email')" placeholder="contoh@perpustakaan.id"
-                                      class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
-                    </div>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <x-input-label value="Role / Jabatan" class="text-xs font-semibold text-neutral-800" />
-                            <div class="mt-1.5 flex items-center justify-between rounded-xl border border-neutral-300/90 bg-white/75 px-3.5 py-2.5 text-sm">
-                                <span class="font-semibold text-neutral-950">Petugas</span>
-                                <span class="rounded-full bg-neutral-950 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
-                                    Role ID: {{ $petugasRoleId ?? 2 }}
-                                </span>
-                            </div>
+                            <label for="nama" class="block text-xs font-semibold text-neutral-800">
+                                Nama Lengkap <span class="text-rose-600 font-bold">*</span>
+                            </label>
+                            <x-text-input id="nama" name="nama" type="text"
+                                        :value="old('nama')" placeholder="Masukkan nama lengkap petugas"
+                                        class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
                         </div>
 
                         <div>
-                            <label for="status" class="block text-xs font-semibold text-neutral-800">
-                                Status Akun <span class="text-rose-600 font-bold">*</span>
+                            <label for="email" class="block text-xs font-semibold text-neutral-800">
+                                Email <span class="text-rose-600 font-bold">*</span>
                             </label>
-                            <select id="status" name="status" required
-                                    class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-medium text-neutral-950 focus:outline-none cursor-pointer">
-                                <option value="active" @selected(old('status', 'active') === 'active')>Aktif</option>
-                                <option value="inactive" @selected(old('status') === 'inactive')>Nonaktif</option>
-                            </select>
+                            <x-text-input id="email" name="email" type="email"
+                                        :value="old('email')" placeholder="contoh@perpustakaan.id"
+                                        class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
                         </div>
                     </div>
 
@@ -128,6 +106,17 @@
                                           placeholder="Ulangi password"
                                           class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm placeholder:text-neutral-400 focus:outline-none" required />
                         </div>
+                    </div>
+
+                    <div>
+                        <label for="status" class="block text-xs font-semibold text-neutral-800">
+                            Status Akun <span class="text-rose-600 font-bold">*</span>
+                        </label>
+                        <select id="status" name="status" required
+                                class="master-glass-input mt-1.5 block w-full rounded-xl py-2.5 px-3.5 text-sm font-medium text-neutral-950 focus:outline-none cursor-pointer">
+                            <option value="active" @selected(old('status', 'active') === 'active')>Aktif</option>
+                            <option value="inactive" @selected(old('status') === 'inactive')>Nonaktif</option>
+                        </select>
                     </div>
 
                     <div class="pt-4 border-t border-neutral-300/80 flex justify-end gap-2.5">

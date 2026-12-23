@@ -12,22 +12,30 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        $roleId = $this->resolveRoleId();
+        $roleIds = $this->ensureRoles();
 
         $accounts = [
             [
-                'nama' => 'Anggota Perpustakaan',
-                'email' => 'anggota@perpustakaan.id',
+                'nama' => 'Admin Perpustakaan',
+                'email' => 'admin@perpustakaan.id',
                 'password' => Hash::make('password123'),
-                'role_id' => $roleId,
+                'role_id' => $roleIds['admin'],
                 'status' => 'active',
                 'last_login' => now(),
             ],
             [
-                'nama' => 'Pustakawan Admin',
-                'email' => 'pustakawan@perpustakaan.id',
+                'nama' => 'Petugas Perpustakaan',
+                'email' => 'petugas@perpustakaan.id',
                 'password' => Hash::make('password123'),
-                'role_id' => $roleId,
+                'role_id' => $roleIds['petugas'],
+                'status' => 'active',
+                'last_login' => now(),
+            ],
+            [
+                'nama' => 'Anggota Perpustakaan',
+                'email' => 'anggota@perpustakaan.id',
+                'password' => Hash::make('password123'),
+                'role_id' => $roleIds['anggota'],
                 'status' => 'active',
                 'last_login' => now(),
             ],
@@ -47,34 +55,43 @@ class UserSeeder extends Seeder
         }
     }
 
-    private function resolveRoleId(): int
+    /**
+     * @return array<string, int>
+     */
+    private function ensureRoles(): array
     {
-        if (!Schema::hasTable('roles')) {
-            return 1;
-        }
+        $roles = ['admin', 'petugas', 'anggota'];
+        $roleIds = [];
 
-        $existingRole = DB::table('roles')->orderBy('id')->first();
-        if ($existingRole) {
-            return (int) $existingRole->id;
+        if (!Schema::hasTable('roles')) {
+            return [
+                'admin' => 1,
+                'petugas' => 2,
+                'anggota' => 3,
+            ];
         }
 
         $roleColumns = Schema::getColumnListing('roles');
-        $payload = [];
+        $hasTimestamps = in_array('created_at', $roleColumns, true)
+            && in_array('updated_at', $roleColumns, true);
 
-        foreach (['nama', 'nama_role', 'name', 'title'] as $col) {
-            if (in_array($col, $roleColumns, true)) {
-                $payload[$col] = 'Anggota';
-                break;
+        foreach ($roles as $roleName) {
+            $existing = DB::table('roles')->where('role', $roleName)->first();
+
+            if ($existing) {
+                $roleIds[$roleName] = (int) $existing->id;
+                continue;
             }
+
+            $payload = ['role' => $roleName];
+            if ($hasTimestamps) {
+                $payload['created_at'] = now();
+                $payload['updated_at'] = now();
+            }
+
+            $roleIds[$roleName] = (int) DB::table('roles')->insertGetId($payload);
         }
 
-        if (in_array('created_at', $roleColumns, true)) {
-            $payload['created_at'] = now();
-        }
-        if (in_array('updated_at', $roleColumns, true)) {
-            $payload['updated_at'] = now();
-        }
-
-        return (int) DB::table('roles')->insertGetId($payload);
+        return $roleIds;
     }
 }
