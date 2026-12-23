@@ -11,15 +11,21 @@
             {{ __('Create an Account') }}
         </h1>
         <p class="mt-1.5 text-sm text-slate-500">
-            {{ __('Daftar untuk mulai menjelajahi katalog dan meminjam koleksi buku.') }}
+            {{ __('Daftar untuk mengajukan keanggotaan dan mengakses katalog koleksi buku.') }}
         </p>
     </div>
 
-    <!-- Alert Error Umum -->
+    <!-- Alert Error / Info Umum -->
     <div
         id="register-general-error"
         class="hidden mb-4 rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700"
         role="alert"
+    ></div>
+
+    <div
+        id="register-success-alert"
+        class="hidden mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
+        role="status"
     ></div>
 
     <form id="library-register-form" method="POST" action="{{ route('register') }}" class="space-y-4">
@@ -160,36 +166,44 @@
             {{ __('Informasi Keanggotaan Perpustakaan') }}
         </p>
         <p class="text-xs text-slate-400 leading-relaxed">
-            {{ __('Setelah mendaftar, akun Anda langsung terhubung ke layanan perpustakaan digital.') }}
+            {{ __('Setelah mendaftar, akun Anda berstatus menunggu persetujuan admin atau petugas sebelum dapat digunakan.') }}
         </p>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('library-register-form');
+            if (!form) return;
+
             const submitBtn = document.getElementById('register-submit-btn');
             const btnText = document.getElementById('register-btn-text');
             const generalError = document.getElementById('register-general-error');
+            const successAlert = document.getElementById('register-success-alert');
             const namaError = document.getElementById('error-nama');
             const emailError = document.getElementById('error-email');
             const passwordError = document.getElementById('error-password');
             const confirmError = document.getElementById('error-password_confirmation');
-            const book3d = document.getElementById('book-3d');
             const caption = document.getElementById('book-caption');
-            const bodyEl = document.getElementById('auth-body');
 
-            function resetErrors() {
+            function resetMessages() {
                 generalError.classList.add('hidden');
                 generalError.textContent = '';
+                successAlert.classList.add('hidden');
+                successAlert.textContent = '';
                 [namaError, emailError, passwordError, confirmError].forEach((el) => {
                     el.classList.add('hidden');
                     el.textContent = '';
                 });
             }
 
+            function restoreButton() {
+                submitBtn.disabled = false;
+                btnText.textContent = '{{ __('Register') }}';
+            }
+
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                resetErrors();
+                resetMessages();
 
                 submitBtn.disabled = true;
                 btnText.textContent = '{{ __('Mendaftarkan akun...') }}';
@@ -202,7 +216,7 @@
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
-                            'Accept': 'application/json, text/plain, |*',
+                            'Accept': 'application/json, text/plain, */*',
                         },
                         body: formData,
                         credentials: 'same-origin',
@@ -231,24 +245,36 @@
                             generalError.textContent = data.message;
                             generalError.classList.remove('hidden');
                         }
-                        submitBtn.disabled = false;
-                        btnText.textContent = '{{ __('Register') }}';
+                        restoreButton();
                         return;
                     }
 
-                    // Jika sukses (misal diarahkan ke halaman login atau kembali)
+                    if (!response.ok) {
+                        let errMessage = '{{ __('Terjadi kesalahan saat memproses pendaftaran. Silakan coba lagi.') }}';
+                        try {
+                            const errJson = await response.json();
+                            if (errJson?.message) errMessage = errJson.message;
+                        } catch (_) {}
+                        generalError.textContent = errMessage;
+                        generalError.classList.remove('hidden');
+                        restoreButton();
+                        return;
+                    }
+
                     btnText.textContent = '{{ __('Pendaftaran Berhasil!') }}';
+                    successAlert.textContent = '{{ __('Pendaftaran berhasil dikirim dan menunggu persetujuan admin atau petugas.') }}';
+                    successAlert.classList.remove('hidden');
                     if (caption) {
                         caption.textContent = '{{ __('Menunggu persetujuan admin/petugas...') }}';
                     }
 
                     setTimeout(() => {
-                        window.location.href = response.url || "{{ route('login') }}";
+                        window.location.href = "{{ route('login') }}";
                     }, 1000);
-
                 } catch (err) {
-                    // Fallback submit standar jika fetch gagal
-                    form.submit();
+                    restoreButton();
+                    generalError.textContent = '{{ __('Koneksi terputus saat mengirim pendaftaran. Silakan coba lagi.') }}';
+                    generalError.classList.remove('hidden');
                 }
             });
         });

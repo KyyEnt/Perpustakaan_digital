@@ -207,7 +207,7 @@
                             Persetujuan Pendaftaran Member
                         </h3>
                         <p class="text-xs text-neutral-600 mt-0.5">
-                            Pendaftaran member baru yang menunggu tinjauan dan persetujuan.
+                            Pendaftaran member baru (status pending) yang menunggu tinjauan dan persetujuan.
                         </p>
                     </div>
                 </div>
@@ -236,9 +236,21 @@
                 </div>
 
                 @forelse($pendingList as $reg)
+                    @php
+                        $regTelp = $reg->member?->no_telp ?? null;
+                        $regAlamat = $reg->member?->alamat ?? null;
+                        $regNoKartu = $reg->member?->no_kartu_member ?? null;
+                    @endphp
                     <div class="rounded-2xl border border-neutral-300/90 bg-white/75 p-4 text-xs space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm font-bold text-neutral-950">{{ $reg->nama }}</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-neutral-950">{{ $reg->nama }}</span>
+                                @if ($regNoKartu)
+                                    <span class="font-mono text-[10px] font-semibold text-neutral-700 bg-white px-2 py-0.5 rounded-full border border-neutral-300">
+                                        {{ $regNoKartu }}
+                                    </span>
+                                @endif
+                            </div>
                             <span class="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
                                 Menunggu Persetujuan
                             </span>
@@ -246,14 +258,14 @@
 
                         <p class="text-neutral-700">
                             Email: <strong class="text-neutral-950">{{ $reg->email }}</strong>
-                            @if ($reg->no_telp)
-                                <span class="font-mono text-neutral-600">({{ $reg->no_telp }})</span>
+                            @if ($regTelp)
+                                <span class="font-mono text-neutral-600">({{ $regTelp }})</span>
                             @endif
                         </p>
 
-                        @if ($reg->alamat)
+                        @if ($regAlamat)
                             <p class="text-neutral-700">
-                                Alamat: <span class="font-semibold text-neutral-900">{{ $reg->alamat }}</span>
+                                Alamat: <span class="font-semibold text-neutral-900">{{ $regAlamat }}</span>
                             </p>
                         @endif
 

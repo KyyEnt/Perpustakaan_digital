@@ -26,6 +26,12 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Pendaftaran mandiri calon member (menyimpan ke `users` dengan status `pending` & `members`)
+// Catatan: pastikan route POST `/register` di `routes/auth.php` tidak duplikat/menimpa rute ini.
+Route::post('/register', [AdminUserController::class, 'registerMember'])
+    ->middleware('guest')
+    ->name('register');
+
 // Dashboard umum / Redirect otomatis berdasarkan role setelah login
 Route::get('/dashboard', function () {
     $user = Auth::user();
@@ -269,7 +275,7 @@ Route::middleware(['auth', 'role:admin|petugas'])->group(function () {
     Route::get('/users/create-member', [AdminUserController::class, 'createMember'])->name('admin.users.create-member');
     Route::post('/users/store-member', [AdminUserController::class, 'storeMember'])->name('admin.users.store-member');
 
-    // Persetujuan Member Baru
+    // Persetujuan Member Baru (berbasis `User` berstatus `pending`)
     Route::get('/member-requests', [AdminUserController::class, 'pendingMembers'])->name('admin.member.requests');
     Route::post('/member-requests/{id}/approve', [AdminUserController::class, 'approveMember'])->name('admin.member.approve');
     Route::delete('/member-requests/{id}/reject', [AdminUserController::class, 'rejectMember'])->name('admin.member.reject');

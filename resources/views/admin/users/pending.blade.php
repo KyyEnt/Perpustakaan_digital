@@ -42,12 +42,23 @@
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
                         @forelse($registrations as $reg)
+                            @php
+                                $memberInfo = $reg->member;
+                                $noTelp = $memberInfo?->no_telp ?? $reg->no_telp ?? '-';
+                                $alamat = $memberInfo?->alamat ?? $reg->alamat ?? '-';
+                                $noKartu = $memberInfo?->no_kartu_member ?? null;
+                            @endphp
                             <tr>
-                                <td class="px-6 py-4 whitespace-nowrap">{{ $reg->nama }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="font-medium text-gray-900">{{ $reg->nama }}</div>
+                                    @if ($noKartu)
+                                        <div class="text-xs font-mono text-gray-500">{{ $noKartu }}</div>
+                                    @endif
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $reg->email }}</td>
                                 <td class="px-6 py-4">
-                                    {{ $reg->no_telp ?? '-' }} <br>
-                                    <span class="text-xs text-gray-500">{{ $reg->alamat }}</span>
+                                    {{ $noTelp }} <br>
+                                    <span class="text-xs text-gray-500">{{ $alamat }}</span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium space-x-3">
                                     <form action="{{ route('admin.member.approve', $reg->id) }}"

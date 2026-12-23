@@ -56,7 +56,7 @@
     }
 </style>
 
-<div class="space-y-5">
+<div id="book-form-wrapper" class="space-y-5">
 
     <!-- ========================================= -->
     <!-- BARIS 1: INFORMASI UTAMA & COVER BUKU -->
@@ -78,7 +78,7 @@
                 </div>
             </div>
 
-            <!-- JUDUL -->
+            <!-- JUDUL (WAJIB) -->
             <div>
                 <label for="judul" class="block text-xs font-semibold text-neutral-900">
                     Judul Buku <span class="text-rose-600 font-bold">*</span>
@@ -90,16 +90,20 @@
                     class="book-form-input mt-1.5 block w-full rounded-xl text-sm placeholder:text-neutral-400"
                     :value="old('judul', $book->judul ?? '')"
                     placeholder="Masukkan judul buku..."
-                    required
                 />
-                <x-input-error :messages="$errors->get('judul')" class="mt-1" />
+                <p
+                    id="judul-error"
+                    class="{{ $errors->has('judul') ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                >
+                    {{ $errors->has('judul') ? $errors->first('judul') : 'Judul buku wajib diisi.' }}
+                </p>
             </div>
 
-            <!-- ISBN (OPSIONAL) & PENERBIT -->
+            <!-- ISBN & PENERBIT (OPSIONAL) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="isbn" class="block text-xs font-semibold text-neutral-900">
-                        ISBN (Opsional, angka & tanda hubung)
+                        ISBN <span class="text-neutral-400 font-normal">(Opsional)</span>
                     </label>
                     <x-text-input
                         id="isbn"
@@ -107,7 +111,7 @@
                         type="text"
                         class="book-form-input mt-1.5 block w-full rounded-xl text-sm font-mono placeholder:font-sans placeholder:text-neutral-400"
                         :value="old('isbn', $book->isbn ?? '')"
-                        placeholder="Opsional, contoh: 978-602-..."
+                        placeholder="Contoh: 978-602-..."
                         maxlength="20"
                         oninput="this.value = this.value.replace(/[^0-9-]/g, '')"
                     />
@@ -116,12 +120,11 @@
 
                 <div>
                     <label for="publisher_id" class="block text-xs font-semibold text-neutral-900">
-                        Penerbit <span class="text-rose-600 font-bold">*</span>
+                        Penerbit <span class="text-neutral-400 font-normal">(Opsional)</span>
                     </label>
                     <select
                         id="publisher_id"
                         name="publisher_id"
-                        required
                         class="book-form-input mt-1.5 block w-full rounded-xl text-sm font-medium focus:outline-none transition cursor-pointer"
                     >
                         <option value="">-- Pilih Penerbit --</option>
@@ -135,28 +138,28 @@
                 </div>
             </div>
 
-            <!-- TAHUN, EDISI, HALAMAN, BAHASA -->
+            <!-- TAHUN (OPSIONAL), EDISI (OPSIONAL), HALAMAN (OPSIONAL), BAHASA -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
                     <label for="tahun_terbit" class="block text-xs font-semibold text-neutral-900">
-                        Tahun <span class="text-rose-600 font-bold">*</span>
+                        Tahun <span class="text-neutral-400 font-normal">(Opsional)</span>
                     </label>
                     <x-text-input
                         id="tahun_terbit"
                         name="tahun_terbit"
                         type="number"
-                        min="1901"
-                        max="{{ date('Y') }}"
-                        class="book-form-input mt-1.5 block w-full rounded-xl text-sm font-mono"
-                        :value="old('tahun_terbit', $book->tahun_terbit ?? date('Y'))"
-                        required
+                        min="1000"
+                        max="{{ date('Y') + 1 }}"
+                        class="book-form-input mt-1.5 block w-full rounded-xl text-sm font-mono placeholder:font-sans placeholder:text-neutral-400"
+                        :value="old('tahun_terbit', $book->tahun_terbit ?? '')"
+                        placeholder="Tahun"
                     />
                     <x-input-error :messages="$errors->get('tahun_terbit')" class="mt-1" />
                 </div>
 
                 <div>
                     <label for="edisi" class="block text-xs font-semibold text-neutral-900">
-                        Edisi
+                        Edisi <span class="text-neutral-400 font-normal">(Opsional)</span>
                     </label>
                     <x-text-input
                         id="edisi"
@@ -171,7 +174,7 @@
 
                 <div>
                     <label for="jumlah_halaman" class="block text-xs font-semibold text-neutral-900">
-                        Halaman <span class="text-rose-600 font-bold">*</span>
+                        Halaman <span class="text-neutral-400 font-normal">(Opsional)</span>
                     </label>
                     <x-text-input
                         id="jumlah_halaman"
@@ -181,7 +184,6 @@
                         class="book-form-input mt-1.5 block w-full rounded-xl text-sm font-mono placeholder:font-sans placeholder:text-neutral-400"
                         :value="old('jumlah_halaman', $book->jumlah_halaman ?? '')"
                         placeholder="Jumlah"
-                        required
                     />
                     <x-input-error :messages="$errors->get('jumlah_halaman')" class="mt-1" />
                 </div>
@@ -203,7 +205,7 @@
             </div>
         </div>
 
-        <!-- KANAN (4 Kolom): Upload Cover Buku (Opsional) -->
+        <!-- KANAN (4 Kolom): Upload Cover Buku -->
         <aside
             class="lg:col-span-4 book-form-glass rounded-2xl p-5 sm:p-6"
             x-data="{
@@ -248,7 +250,7 @@
                         </svg>
                     </div>
                     <h4 class="text-xs font-semibold text-neutral-900">Upload Sampul Buku</h4>
-                    <p class="mt-1 text-[11px] text-neutral-600">JPG, PNG, atau WEBP (Opsional)</p>
+                    <p class="mt-1 text-[11px] text-neutral-600">JPG, PNG, atau WEBP</p>
                     <span class="mt-3 inline-flex items-center rounded-full bg-neutral-950 px-3.5 py-1.5 text-[11px] font-semibold text-white group-hover:bg-neutral-800 transition">
                         Telusuri File
                     </span>
@@ -274,9 +276,9 @@
     <!-- ========================================= -->
     <!-- BARIS 2: PENULIS, KATEGORI, DAN SINOPSIS -->
     <!-- ========================================= -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
 
-        <!-- KOTAK 1: PENULIS -->
+        <!-- KOTAK 1: PENULIS (OPSIONAL) -->
         <div
             class="book-form-glass rounded-2xl p-5 sm:p-6 space-y-4"
             x-data="{
@@ -300,7 +302,7 @@
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <h3 class="text-sm font-semibold text-neutral-950">
-                        Penulis Buku <span class="text-rose-600 font-bold">*</span>
+                        Penulis Buku <span class="text-neutral-400 font-normal text-xs">(Opsional)</span>
                     </h3>
                     <p class="text-[11px] text-neutral-600">Pilih satu atau beberapa penulis.</p>
                 </div>
@@ -337,8 +339,9 @@
             <x-input-error :messages="$errors->get('author_ids')" class="mt-1" />
         </div>
 
-        <!-- KOTAK 2: KATEGORI -->
+        <!-- KOTAK 2: KATEGORI (WAJIB) -->
         <div
+            id="box-kategori-buku"
             class="book-form-glass rounded-2xl p-5 sm:p-6 space-y-4"
             x-data="{
                 items: @js($categoriesList),
@@ -355,6 +358,9 @@
                     } else {
                         this.selected.push(id);
                     }
+                    window.dispatchEvent(new CustomEvent('book-category-changed', {
+                        detail: { count: this.selected.length }
+                    }));
                 }
             }"
         >
@@ -379,7 +385,10 @@
                 class="book-form-input w-full rounded-full px-3.5 py-2 text-xs placeholder:text-neutral-400 focus:outline-none transition"
             >
 
-            <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border border-neutral-300/90 bg-white/75 p-3">
+            <div
+                id="category-chips-box"
+                class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border border-neutral-300/90 bg-white/75 p-3 transition"
+            >
                 <template x-for="category in filtered" :key="category.id">
                     <button
                         type="button"
@@ -395,20 +404,26 @@
                 </template>
                 <p x-show="filtered.length === 0" class="w-full py-4 text-center text-xs text-neutral-500">Kategori tidak ditemukan.</p>
             </div>
-            <x-input-error :messages="$errors->get('category_ids')" class="mt-1" />
+
+            <p
+                id="category-ids-error"
+                class="{{ $errors->has('category_ids') ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+            >
+                {{ $errors->has('category_ids') ? $errors->first('category_ids') : 'Kategori buku wajib dipilih minimal satu.' }}
+            </p>
         </div>
 
         <!-- KOTAK 3: SINOPSIS -->
-        <div class="book-form-glass rounded-2xl p-5 sm:p-6 space-y-4 flex flex-col justify-between">
+        <div class="book-form-glass rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-3">
             <div>
                 <label for="sinopsis" class="block text-sm font-semibold text-neutral-950">Sinopsis Buku</label>
-                <p class="text-[11px] text-neutral-600 mt-0.5">Ringkasan atau gambaran isi buku (Opsional).</p>
+                <p class="text-[11px] text-neutral-600 mt-0.5">Ringkasan atau gambaran isi buku.</p>
             </div>
 
             <textarea
                 id="sinopsis"
                 name="sinopsis"
-                rows="5"
+                rows="7"
                 placeholder="Tuliskan sinopsis buku di sini..."
                 class="book-form-input block w-full rounded-2xl p-3 text-xs placeholder:text-neutral-400 focus:outline-none transition"
             >{{ old('sinopsis', $book->sinopsis ?? '') }}</textarea>
@@ -439,3 +454,83 @@
     </div>
 
 </div>
+
+<script>
+    (function () {
+        if (window.__bookFormRequiredBound) return;
+        window.__bookFormRequiredBound = true;
+
+        function setInputError(inputEl, errorEl, message) {
+            if (!errorEl) return;
+            if (message) {
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+                if (inputEl) inputEl.style.borderColor = '#e11d48';
+            } else {
+                errorEl.classList.add('hidden');
+                if (inputEl) inputEl.style.borderColor = '';
+            }
+        }
+
+        function initBookFormValidation() {
+            const wrapper = document.getElementById('book-form-wrapper');
+            if (!wrapper) return;
+
+            const form = wrapper.closest('form');
+            const judulInput = document.getElementById('judul');
+            const judulError = document.getElementById('judul-error');
+            const categoryBox = document.getElementById('category-chips-box');
+            const categoryError = document.getElementById('category-ids-error');
+
+            if (@json($errors->has('judul')) && judulInput) {
+                judulInput.style.borderColor = '#e11d48';
+            }
+            if (@json($errors->has('category_ids')) && categoryBox) {
+                categoryBox.style.borderColor = '#e11d48';
+            }
+
+            judulInput?.addEventListener('input', () => {
+                if (judulInput.value.trim() !== '') {
+                    setInputError(judulInput, judulError, '');
+                }
+            });
+
+            window.addEventListener('book-category-changed', (e) => {
+                if ((e.detail?.count ?? 0) > 0) {
+                    setInputError(categoryBox, categoryError, '');
+                }
+            });
+
+            form?.addEventListener('submit', (e) => {
+                let firstInvalid = null;
+                const judulVal = judulInput ? judulInput.value.trim() : '';
+                const selectedCount = form.querySelectorAll('input[name="category_ids[]"]').length;
+
+                if (judulVal === '') {
+                    setInputError(judulInput, judulError, 'Judul buku wajib diisi.');
+                    if (!firstInvalid) firstInvalid = judulInput;
+                } else {
+                    setInputError(judulInput, judulError, '');
+                }
+
+                if (selectedCount === 0) {
+                    setInputError(categoryBox, categoryError, 'Kategori buku wajib dipilih minimal satu.');
+                    if (!firstInvalid) firstInvalid = categoryBox;
+                } else {
+                    setInputError(categoryBox, categoryError, '');
+                }
+
+                if (firstInvalid) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (typeof firstInvalid.focus === 'function') {
+                        firstInvalid.focus();
+                    }
+                }
+            }, true);
+        }
+
+        document.addEventListener('DOMContentLoaded', initBookFormValidation);
+    })();
+</script>

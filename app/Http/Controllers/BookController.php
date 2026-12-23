@@ -55,21 +55,32 @@ class BookController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'judul' => ['required', 'string', 'max:255'],
-            'isbn' => ['nullable', 'string', 'max:100', Rule::unique('books', 'isbn')],
-            'tahun_terbit' => ['nullable', 'integer', 'min:1000', 'max:' . (date('Y') + 1)],
-            'publisher_id' => ['required', 'integer', Rule::exists('publishers', 'id')],
-            'edisi' => ['nullable', 'string', 'max:100'],
-            'jumlah_halaman' => ['nullable', 'integer', 'min:1'],
-            'bahasa' => ['nullable', 'string', 'max:100'],
-            'sinopsis' => ['nullable', 'string'],
-            'author_ids' => ['nullable', 'array'],
-            'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
-            'category_ids' => ['nullable', 'array'],
-            'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
-            'cover_image' => ['nullable', 'image', 'max:2048'],
-        ]);
+        $validated = $request->validate(
+            [
+                'judul' => ['required', 'string', 'max:255'],
+                'isbn' => ['nullable', 'string', 'max:100', Rule::unique('books', 'isbn')],
+                'tahun_terbit' => ['nullable', 'integer', 'min:1000', 'max:' . (date('Y') + 1)],
+                'publisher_id' => ['nullable', 'integer', Rule::exists('publishers', 'id')],
+                'edisi' => ['nullable', 'string', 'max:100'],
+                'jumlah_halaman' => ['nullable', 'integer', 'min:1'],
+                'bahasa' => ['nullable', 'string', 'max:100'],
+                'sinopsis' => ['nullable', 'string'],
+                'author_ids' => ['nullable', 'array'],
+                'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
+                'category_ids' => ['required', 'array', 'min:1'],
+                'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
+                'cover_image' => ['nullable', 'image', 'max:2048'],
+            ],
+            [],
+            [
+                'judul' => 'judul buku',
+                'category_ids' => 'kategori buku',
+                'author_ids' => 'penulis buku',
+                'publisher_id' => 'penerbit',
+                'tahun_terbit' => 'tahun terbit',
+                'jumlah_halaman' => 'jumlah halaman',
+            ]
+        );
 
         $coverPath = null;
         if ($request->hasFile('cover_image')) {
@@ -81,7 +92,7 @@ class BookController extends Controller
                 'judul' => $validated['judul'],
                 'isbn' => $validated['isbn'] ?? null,
                 'tahun_terbit' => $validated['tahun_terbit'] ?? null,
-                'publisher_id' => (int) $validated['publisher_id'],
+                'publisher_id' => isset($validated['publisher_id']) ? (int) $validated['publisher_id'] : null,
                 'edisi' => $validated['edisi'] ?? null,
                 'jumlah_halaman' => $validated['jumlah_halaman'] ?? null,
                 'bahasa' => $validated['bahasa'] ?? null,
@@ -185,21 +196,32 @@ class BookController extends Controller
 
     public function update(Request $request, Book $book): RedirectResponse
     {
-        $validated = $request->validate([
-            'judul' => ['required', 'string', 'max:255'],
-            'isbn' => ['nullable', 'string', 'max:100', Rule::unique('books', 'isbn')->ignore($book->id)],
-            'tahun_terbit' => ['nullable', 'integer', 'min:1000', 'max:' . (date('Y') + 1)],
-            'publisher_id' => ['required', 'integer', Rule::exists('publishers', 'id')],
-            'edisi' => ['nullable', 'string', 'max:100'],
-            'jumlah_halaman' => ['nullable', 'integer', 'min:1'],
-            'bahasa' => ['nullable', 'string', 'max:100'],
-            'sinopsis' => ['nullable', 'string'],
-            'author_ids' => ['nullable', 'array'],
-            'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
-            'category_ids' => ['nullable', 'array'],
-            'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
-            'cover_image' => ['nullable', 'image', 'max:2048'],
-        ]);
+        $validated = $request->validate(
+            [
+                'judul' => ['required', 'string', 'max:255'],
+                'isbn' => ['nullable', 'string', 'max:100', Rule::unique('books', 'isbn')->ignore($book->id)],
+                'tahun_terbit' => ['nullable', 'integer', 'min:1000', 'max:' . (date('Y') + 1)],
+                'publisher_id' => ['nullable', 'integer', Rule::exists('publishers', 'id')],
+                'edisi' => ['nullable', 'string', 'max:100'],
+                'jumlah_halaman' => ['nullable', 'integer', 'min:1'],
+                'bahasa' => ['nullable', 'string', 'max:100'],
+                'sinopsis' => ['nullable', 'string'],
+                'author_ids' => ['nullable', 'array'],
+                'author_ids.*' => ['integer', Rule::exists('authors', 'id')],
+                'category_ids' => ['required', 'array', 'min:1'],
+                'category_ids.*' => ['integer', Rule::exists('categories', 'id')],
+                'cover_image' => ['nullable', 'image', 'max:2048'],
+            ],
+            [],
+            [
+                'judul' => 'judul buku',
+                'category_ids' => 'kategori buku',
+                'author_ids' => 'penulis buku',
+                'publisher_id' => 'penerbit',
+                'tahun_terbit' => 'tahun terbit',
+                'jumlah_halaman' => 'jumlah halaman',
+            ]
+        );
 
         $coverPath = $book->cover_image;
         if ($request->hasFile('cover_image')) {
@@ -214,7 +236,7 @@ class BookController extends Controller
                 'judul' => $validated['judul'],
                 'isbn' => $validated['isbn'] ?? null,
                 'tahun_terbit' => $validated['tahun_terbit'] ?? null,
-                'publisher_id' => (int) $validated['publisher_id'],
+                'publisher_id' => isset($validated['publisher_id']) ? (int) $validated['publisher_id'] : null,
                 'edisi' => $validated['edisi'] ?? null,
                 'jumlah_halaman' => $validated['jumlah_halaman'] ?? null,
                 'bahasa' => $validated['bahasa'] ?? null,

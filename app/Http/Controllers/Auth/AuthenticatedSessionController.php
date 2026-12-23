@@ -26,24 +26,42 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        $user = Auth::user();
+        $status = strtolower(trim((string) ($user->status ?? 'active')));
+
+        if ($status === 'pending') {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Akun Anda masih menunggu persetujuan admin atau petugas.',
+            ])->onlyInput('email');
+        }
+
+        if ($status === 'inactive') {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Akun Anda sedang nonaktif. Silakan hubungi admin atau petugas.',
+            ])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
-        // Ambil user yang sedang login
         $user = Auth::user();
-        
-        // Pastikan relasi role tersedia dan ambil nilai rolenya ('admin', 'petugas', atau 'anggota')
-        $roleName = $user->role ? $user->role->role : null;
+        $roleName = strtolower(trim((string) ($user->role->role ?? '')));
 
-        // Redirect dinamis berdasarkan role user
         if ($roleName === 'admin') {
             return redirect()->intended(route('admin.dashboard'));
         } elseif ($roleName === 'petugas') {
             return redirect()->intended(route('petugas.dashboard'));
-        } elseif ($roleName === 'anggota') {
+        } elseif (in_array($roleName, ['anggota', 'member'], true)) {
             return redirect()->intended(route('member.dashboard'));
         }
 
-        // Fallback default jika role tidak cocok
         return redirect()->intended(route('dashboard', absolute: false));
     }
 

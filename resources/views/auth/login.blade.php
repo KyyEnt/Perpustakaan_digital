@@ -124,7 +124,7 @@
         @endif
     </form>
 
-    <!-- Bagian Bantuan Ringkas di Bawah (seperti referensi) -->
+    <!-- Bagian Bantuan Ringkas di Bawah -->
     <div class="mt-8 pt-6 border-t border-slate-100 space-y-1.5">
         <p class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
             <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px]">?</span>
@@ -138,6 +138,9 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('library-login-form');
+            if (!form || form.dataset.loginBound) return;
+            form.dataset.loginBound = '1';
+
             const submitBtn = document.getElementById('login-submit-btn');
             const btnText = document.getElementById('login-btn-text');
             const generalError = document.getElementById('login-general-error');
@@ -156,6 +159,11 @@
                 passwordError.textContent = '';
             }
 
+            function restoreButton() {
+                submitBtn.disabled = false;
+                btnText.textContent = '{{ __('Log in') }}';
+            }
+
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 resetErrors();
@@ -164,44 +172,19 @@
                 btnText.textContent = '{{ __('Memverifikasi...') }}';
 
                 const formData = new FormData(form);
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
 
                 try {
                     const response = await fetch(form.action, {
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            'X-CSRF-TOKEN': csrfToken,
                             'Accept': 'application/json, text/plain, */*',
                         },
                         body: formData,
                         credentials: 'same-origin',
                     });
-
-                    // Laravel Breeze pada request AJAX bisa mengembalikan 204/200 atau 302 (diikuti fetch)
-                    if (response.ok || response.redirected) {
-                        btnText.textContent = '{{ __('Membuka buku...') }}';
-                        if (caption) {
-                            caption.textContent = '{{ __('Masuk ke dalam halaman perpustakaan...') }}';
-                        }
-
-                        // Jalankan animasi buku mendekat & masuk ke dalam halaman buku
-                        if (book3d) {
-                            book3d.classList.add('is-entering');
-                        }
-                        if (bodyEl) {
-                            bodyEl.classList.add('portal-active');
-                        }
-
-                        const redirectUrl = response.url && !response.url.endsWith('/login')
-                            ? response.url
-                            : "{{ route('dashboard') }}";
-
-                        setTimeout(() => {
-                            window.location.href = redirectUrl;
-                        }, 1200);
-
-                        return;
-                    }
 
                     if (response.status === 422) {
                         const data = await response.json();
@@ -217,18 +200,67 @@
                             generalError.textContent = data.message;
                             generalError.classList.remove('hidden');
                         }
-                    } else {
-                        generalError.textContent = '{{ __('Terjadi kendala saat masuk. Silakan coba lagi.') }}';
-                        generalError.classList.remove('hidden');
+                        restoreButton();
+                        return;
                     }
-                } catch (err) {
-                    // Fallback ke submit standar jika fetch gagal karena masalah jaringan/CORS
-                    form.submit();
-                    return;
-                }
 
-                submitBtn.disabled = false;
-                btnText.textContent = '{{ __('Log in') }}';
+                    // Jika di-redirect kembali ke /login, berarti validasi gagal / status pending atau inactive
+                    if (response.redirected && response.url && new URL(response.url).pathname.endsWith('/login')) {
+                        const html = await response.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const serverEmailErr = doc.getElementById('error-email')?.textContent?.trim();
+                        const serverPassErr = doc.getElementById('error-password')?.textContent?.trim();
+
+                        if (serverEmailErr) {
+                            emailError.textContent = serverEmailErr;
+                            emailError.classList.remove('hidden');
+                        }
+                        if (serverPassErr) {
+                            passwordError.textContent = serverPassErr;
+                            passwordError.classList.remove('hidden');
+                        }
+                        if (!serverEmailErr && !serverPassErr) {
+                            generalError.textContent = '{{ __('Akun belum aktif atau kredensial tidak valid.') }}';
+                            generalError.classList.remove('hidden');
+                        }
+                        restoreButton();
+                        return;
+                    }
+
+                    if (!response.ok && !response.redirected) {
+                        let msg = '{{ __('Terjadi kendala saat masuk. Silakan coba lagi.') }}';
+                        try {
+                            const errData = await response.json();
+                            if (errData?.message) msg = errData.message;
+                        } catch (_) {}
+                        generalError.textContent = msg;
+                        generalError.classList.remove('hidden');
+                        restoreButton();
+                        return;
+                    }
+
+                    btnText.textContent = '{{ __('Membuka buku...') }}';
+                    if (caption) {
+                        caption.textContent = '{{ __('Masuk ke dalam halaman perpustakaan...') }}';
+                    }
+
+                    if (book3d) {
+                        book3d.classList.add('is-entering');
+                    }
+                    if (bodyEl) {
+                        bodyEl.classList.add('portal-active');
+                    }
+
+                    const redirectUrl = response.url && !new URL(response.url).pathname.endsWith('/login')
+                        ? response.url
+                        : "{{ route('dashboard') }}";
+
+                    setTimeout(() => {
+                        window.location.href = redirectUrl;
+                    }, 1200);
+                } catch (err) {
+                    form.submit();
+                }
             });
         });
     </script>
