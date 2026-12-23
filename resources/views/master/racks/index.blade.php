@@ -208,6 +208,7 @@
                                                             data-id="{{ $rack->id }}"
                                                             data-action="{{ route('racks.update', $rack) }}"
                                                             data-kode="{{ $rack->kode_rak }}"
+                                                            data-kode-asli="{{ $rack->kode_rak }}"
                                                             data-nama="{{ $rack->nama_rak }}"
                                                             data-lokasi="{{ $rack->deskripsi_lokasi }}"
                                                         >
@@ -281,7 +282,7 @@
                             Tambah Rak Buku Baru
                         </h3>
                         <p class="text-xs text-neutral-600 mt-0.5">
-                            Kode rak dibuat otomatis (<span class="font-mono font-bold text-neutral-900">RK-XXX-001</span>); field bertanda <span class="text-rose-600 font-bold">*</span> wajib diisi.
+                            Kode rak dibuat otomatis (<span class="font-mono font-bold text-neutral-900">RAK-XXX-001</span>); field bertanda <span class="text-rose-600 font-bold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -407,7 +408,7 @@
                             Edit Data Rak Buku
                         </h3>
                         <p class="text-xs text-neutral-600 mt-0.5">
-                            Field bertanda <span class="text-rose-600 font-bold">*</span> wajib diisi.
+                            Kode rak otomatis diperbarui saat nama rak diubah (<span class="font-mono font-bold text-neutral-900">RAK-XXX-001</span>); field bertanda <span class="text-rose-600 font-bold">*</span> wajib diisi.
                         </p>
                     </div>
                 </div>
@@ -430,27 +431,10 @@
                 <input type="hidden" name="_modal_type" value="edit">
                 <input type="hidden" id="edit-rack-id" name="_edit_id" value="{{ $initEditId }}">
                 <input type="hidden" id="edit-rack-action" name="_edit_action" value="{{ $initEditAction }}">
+                <input type="hidden" id="edit-original-nama" value="{{ $initEditNamaRak }}">
+                <input type="hidden" id="edit-original-kode" value="{{ $initEditKodeRak }}">
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="edit-kode-rak" class="block text-xs font-semibold text-neutral-900 mb-1.5">
-                            Kode Rak <span class="text-rose-600 font-bold">*</span>
-                        </label>
-                        <input
-                            id="edit-kode-rak"
-                            type="text"
-                            name="kode_rak"
-                            value="{{ $initEditKodeRak }}"
-                            class="master-glass-input w-full rounded-xl px-3.5 py-2 text-sm font-mono focus:outline-none transition"
-                        />
-                        <p
-                            id="edit-kode-rak-error"
-                            class="{{ ($initEditOpen && $errors->has('kode_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
-                        >
-                            {{ ($initEditOpen && $errors->has('kode_rak')) ? $errors->first('kode_rak') : 'Kode rak wajib diisi.' }}
-                        </p>
-                    </div>
-
                     <div>
                         <label for="edit-nama-rak" class="block text-xs font-semibold text-neutral-900 mb-1.5">
                             Nama Rak <span class="text-rose-600 font-bold">*</span>
@@ -467,6 +451,29 @@
                             class="{{ ($initEditOpen && $errors->has('nama_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
                         >
                             {{ ($initEditOpen && $errors->has('nama_rak')) ? $errors->first('nama_rak') : 'Nama rak wajib diisi.' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="edit-kode-rak" class="block text-xs font-semibold text-neutral-900 mb-1.5">
+                            Kode Rak (Otomatis) <span class="text-rose-600 font-bold">*</span>
+                        </label>
+                        <input
+                            id="edit-kode-rak"
+                            type="text"
+                            name="kode_rak"
+                            value="{{ $initEditKodeRak }}"
+                            placeholder="Otomatis terisi saat nama rak diinput"
+                            readonly
+                            aria-readonly="true"
+                            tabindex="-1"
+                            class="w-full rounded-xl border-[1.5px] border-neutral-300 bg-neutral-100/90 px-3.5 py-2 text-neutral-700 text-sm font-mono cursor-not-allowed select-all focus:outline-none"
+                        />
+                        <p
+                            id="edit-kode-rak-error"
+                            class="{{ ($initEditOpen && $errors->has('kode_rak')) ? '' : 'hidden' }} mt-1.5 text-xs font-medium text-rose-600"
+                        >
+                            {{ ($initEditOpen && $errors->has('kode_rak')) ? $errors->first('kode_rak') : 'Kode rak otomatis belum terbentuk.' }}
                         </p>
                     </div>
                 </div>
@@ -550,6 +557,8 @@
                 const editForm = document.getElementById('form-edit-rack');
                 const editIdInput = document.getElementById('edit-rack-id');
                 const editActionInput = document.getElementById('edit-rack-action');
+                const editOriginalNamaInput = document.getElementById('edit-original-nama');
+                const editOriginalKodeInput = document.getElementById('edit-original-kode');
                 const editKodeInput = document.getElementById('edit-kode-rak');
                 const editKodeError = document.getElementById('edit-kode-rak-error');
                 const editNamaInput = document.getElementById('edit-nama-rak');
@@ -601,21 +610,17 @@
                     return Array.from(codes);
                 }
 
-                function generateRackCodeFromName() {
-                    if (!createKodeInput || !createNamaInput) return;
+                function buildRackCode(namaRak, ignoreCode = '') {
+                    const initials = extractThreeLetterInitial(namaRak);
+                    if (!initials) return '';
 
-                    const initials = extractThreeLetterInitial(createNamaInput.value);
-                    if (!initials) {
-                        createKodeInput.value = '';
-                        return;
-                    }
-
-                    const prefix = `RK-${initials}-`;
-                    const allCodes = getAllKnownRackCodes();
+                    const prefix = `RAK-${initials}-`;
+                    const normalizedIgnore = String(ignoreCode || '').trim().toUpperCase();
+                    const allCodes = getAllKnownRackCodes().filter((c) => c !== normalizedIgnore);
                     let maxNumber = 0;
 
                     allCodes.forEach((code) => {
-                        const regex = new RegExp(`^RK-${initials}-(\\d+)$`, 'i');
+                        const regex = new RegExp(`^RAK-${initials}-(\\d+)$`, 'i');
                         const match = code.match(regex);
                         if (match) {
                             const num = parseInt(match[1], 10);
@@ -626,8 +631,38 @@
                     });
 
                     const nextNum = maxNumber + 1;
-                    createKodeInput.value = `${prefix}${String(nextNum).padStart(3, '0')}`;
-                    setFieldState(createKodeInput, createKodeError, '', true);
+                    return `${prefix}${String(nextNum).padStart(3, '0')}`;
+                }
+
+                function generateRackCodeFromName() {
+                    if (!createKodeInput || !createNamaInput) return;
+
+                    const code = buildRackCode(createNamaInput.value);
+                    createKodeInput.value = code;
+                    if (code) {
+                        setFieldState(createKodeInput, createKodeError, '', true);
+                    }
+                }
+
+                function syncEditRackCodeFromName() {
+                    if (!editKodeInput || !editNamaInput) return;
+
+                    const currentNama = editNamaInput.value.trim().toLowerCase();
+                    const originalNama = (editOriginalNamaInput?.value || '').trim().toLowerCase();
+                    const originalKode = (editOriginalKodeInput?.value || '').trim();
+
+                    if (currentNama === '') {
+                        editKodeInput.value = '';
+                        return;
+                    }
+
+                    if (originalNama !== '' && currentNama === originalNama && originalKode !== '') {
+                        editKodeInput.value = originalKode;
+                    } else {
+                        editKodeInput.value = buildRackCode(editNamaInput.value, originalKode);
+                    }
+
+                    setFieldState(editKodeInput, editKodeError, '', true);
                 }
 
                 function setFieldState(inputEl, errorEl, message, isReadonlyField = false) {
@@ -642,7 +677,7 @@
                     }
                 }
 
-                function validateRackForm(kodeEl, kodeErr, namaEl, namaErr, isCreate = false) {
+                function validateRackForm(kodeEl, kodeErr, namaEl, namaErr, isAutoField = false) {
                     let firstInvalid = null;
                     const kodeVal = kodeEl ? kodeEl.value.trim() : '';
                     const namaVal = namaEl ? namaEl.value.trim() : '';
@@ -658,12 +693,12 @@
                         setFieldState(
                             kodeEl,
                             kodeErr,
-                            isCreate ? 'Kode rak otomatis belum terbentuk.' : 'Kode rak wajib diisi.',
-                            isCreate
+                            isAutoField ? 'Kode rak otomatis belum terbentuk.' : 'Kode rak wajib diisi.',
+                            isAutoField
                         );
                         if (!firstInvalid) firstInvalid = namaEl || kodeEl;
                     } else {
-                        setFieldState(kodeEl, kodeErr, '', isCreate);
+                        setFieldState(kodeEl, kodeErr, '', isAutoField);
                     }
 
                     if (firstInvalid) {
@@ -680,11 +715,11 @@
                     generateRackCodeFromName();
                 });
 
-                editKodeInput?.addEventListener('input', () => {
-                    if (editKodeInput.value.trim() !== '') setFieldState(editKodeInput, editKodeError, '');
-                });
                 editNamaInput?.addEventListener('input', () => {
-                    if (editNamaInput.value.trim() !== '') setFieldState(editNamaInput, editNamaError, '');
+                    if (editNamaInput.value.trim() !== '') {
+                        setFieldState(editNamaInput, editNamaError, '');
+                    }
+                    syncEditRackCodeFromName();
                 });
 
                 function syncBodyScroll() {
@@ -714,17 +749,20 @@
                     const id = btn.dataset.id || '';
                     const action = btn.dataset.action || '';
                     const kode = btn.dataset.kode || '';
+                    const originalKode = btn.dataset.kodeAsli || kode;
                     const nama = btn.dataset.nama || '';
                     const lokasi = btn.dataset.lokasi || '';
 
                     if (editForm && action) editForm.action = action;
                     if (editIdInput) editIdInput.value = id;
                     if (editActionInput) editActionInput.value = action;
+                    if (editOriginalNamaInput) editOriginalNamaInput.value = nama;
+                    if (editOriginalKodeInput) editOriginalKodeInput.value = originalKode;
                     if (editKodeInput) editKodeInput.value = kode;
                     if (editNamaInput) editNamaInput.value = nama;
                     if (editLokasiInput) editLokasiInput.value = lokasi;
 
-                    setFieldState(editKodeInput, editKodeError, '');
+                    setFieldState(editKodeInput, editKodeError, '', true);
                     setFieldState(editNamaInput, editNamaError, '');
 
                     editModal.style.display = 'flex';
@@ -885,7 +923,8 @@
                     editForm.dataset.bound = '1';
                     editForm.addEventListener('submit', function (e) {
                         e.preventDefault();
-                        if (!validateRackForm(editKodeInput, editKodeError, editNamaInput, editNamaError, false)) {
+                        syncEditRackCodeFromName();
+                        if (!validateRackForm(editKodeInput, editKodeError, editNamaInput, editNamaError, true)) {
                             return;
                         }
                         confirmFormSubmit(editForm, {

@@ -46,7 +46,7 @@ class User extends Authenticatable
 
     public function member(): HasOne
     {
-        return $this->hasOne(Member::class, 'user_id')->whereNull('deleted_at');
+        return $this->hasOne(Member::class, 'user_id');
     }
 
     public function hasRole(string $roleName): bool
