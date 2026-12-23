@@ -10,25 +10,26 @@ class RackController extends Controller
 {
     public function index(Request $request)
     {
-        $search =$request->query('search');
+        $search = $request->query('search');
 
-        $racks = Rack::when($search, function ($query, $search) {$query->where(function ($q) use ($search) {
-                    $q->where('kode_rak', 'like', "\%{$search}%")
-                      ->orWhere('nama_rak', 'like', "%{$search}%")
-                      ->orWhere('deskripsi_lokasi', 'like', "%{$search}%");
-                });
-            })
+        $racks = Rack::when($search, function ($query, $search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('kode_rak', 'like', "%{$search}%")
+                    ->orWhere('nama_rak', 'like', "%{$search}%")
+                    ->orWhere('deskripsi_lokasi', 'like', "%{$search}%");
+            });
+        })
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
 
         $existingRackCodes = Rack::pluck('kode_rak')
-            ->map(fn ($code) => Str::upper(trim((string)$code)))
+            ->map(fn($code) => Str::upper(trim((string) $code)))
             ->filter()
             ->unique()
             ->values();
 
-        $existingCodes =$existingRackCodes;
+        $existingCodes = $existingRackCodes;
 
         return view('master.racks.index', compact(
             'racks',
@@ -40,7 +41,7 @@ class RackController extends Controller
 
     public function store(Request $request)
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'nama_rak' => ['required', 'string', 'max:100'],
             'deskripsi_lokasi' => ['nullable', 'string'],
         ]);
@@ -58,30 +59,30 @@ class RackController extends Controller
             ->with('success', "Rak berhasil ditambahkan dengan kode {$validated['kode_rak']}.");
     }
 
-    public function update(Request $request, Rack$rack)
+    public function update(Request $request, Rack $rack)
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'nama_rak' => ['required', 'string', 'max:100'],
             'deskripsi_lokasi' => ['nullable', 'string'],
         ]);
 
         $newNamaRak = trim($validated['nama_rak']);
-        $validated['nama_rak'] =$newNamaRak;
+        $validated['nama_rak'] = $newNamaRak;
         $validated['deskripsi_lokasi'] = isset($validated['deskripsi_lokasi'])
             ? trim($validated['deskripsi_lokasi'])
             : null;
 
         if (Str::lower(trim((string) $rack->nama_rak)) !== Str::lower($newNamaRak)) {
-            $validated['kode_rak'] =$this->generateRackCode($newNamaRak,$rack->id);
+            $validated['kode_rak'] = $this->generateRackCode($newNamaRak, $rack->id);
         } else {
-            $validated['kode_rak'] =$rack->kode_rak;
+            $validated['kode_rak'] = $rack->kode_rak;
         }
 
         $rack->update($validated);
 
         return redirect()
             ->route('racks.index')
-            ->with('success', 'Data rak berhasil diperbarui.');
+            ->with('success', "Data rak berhasil diperbarui ({$validated['kode_rak']}).");
     }
 
     public function destroy(Rack $rack)
@@ -94,38 +95,38 @@ class RackController extends Controller
     }
 
     /**
-     * Format: RK-<INISIAL_3_HURUF>-<URUTAN_3_DIGIT>
+     * Format: RAK-<INISIAL_3_HURUF>-<URUTAN_3_DIGIT>
      * - 1 kata: 3 huruf pertama
-     * - 2 kata: huruf ke-1 kata 1 + huruf ke-1 kata 2 + huruf ke-3 kata 2 (Buku Cerita -> BCR, Buku Cecara -> BCC)
+     * - 2 kata: huruf ke-1 kata 1 + huruf ke-1 kata 2 + huruf ke-3 kata 2
      * - >= 3 kata: huruf ke-1 dari 3 kata pertama
      */
     private function generateRackCode(string $namaRak, ?int $ignoreId = null): string
     {
         $initials = $this->buildThreeLetterInitial($namaRak);
-        $prefix = "RK-{$initials}-";
+        $prefix = "RAK-{$initials}-";
 
-        $existingCodes = Rack::where('kode_rak', 'like',$prefix . '%')
-            ->when($ignoreId, fn ($q) =>$q->where('id', '!=', $ignoreId))
+        $existingCodes = Rack::where('kode_rak', 'like', $prefix . '%')
+            ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
             ->pluck('kode_rak');
 
         $maxSeq = 0;
-        foreach ($existingCodes as$code) {
-            if (preg_match('/^RK-' . preg_quote($initials, '/') . '-(\d+)$/i', trim((string) $code),$matches)) {
-                $seq = (int)$matches[1];
-                if ($seq >$maxSeq) {
-                    $maxSeq =$seq;
+        foreach ($existingCodes as $code) {
+            if (preg_match('/^RAK-' . preg_quote($initials, '/') . '-(\d+)$/i', trim((string) $code), $matches)) {
+                $seq = (int) $matches[1];
+                if ($seq > $maxSeq) {
+                    $maxSeq = $seq;
                 }
             }
         }
 
-        $nextNumber =$maxSeq + 1;
+        $nextNumber = $maxSeq + 1;
 
         return $prefix . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
     }
 
     private function buildThreeLetterInitial(string $namaRak): string
     {
-        $cleaned = preg_replace('/[^A-Za-z\s]/', ' ',$namaRak) ?? '';
+        $cleaned = preg_replace('/[^A-Za-z\s]/', ' ', $namaRak) ?? '';
         $words = preg_split('/\s+/', trim($cleaned), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         if (empty($words)) {
@@ -143,13 +144,14 @@ class RackController extends Controller
             $firstChar = Str::substr($w1, 0, 1);
             $secondChar = Str::substr($w2, 0, 1);
             $thirdChar = Str::length($w2) >= 3
-                ? Str::substr($w2, 2, 1) : (Str::length($w2) >= 2 ? Str::substr($w2, 1, 1) : Str::substr($w1, 1, 1));
+                ? Str::substr($w2, 2, 1)
+                : (Str::length($w2) >= 2 ? Str::substr($w2, 1, 1) : Str::substr($w1, 1, 1));
 
-            return Str::padRight($firstChar . $secondChar .$thirdChar, 3, 'X');
+            return Str::padRight($firstChar . $secondChar . $thirdChar, 3, 'X');
         }
 
         $initials = '';
-        foreach (array_slice($words, 0, 3) as$word) {
+        foreach (array_slice($words, 0, 3) as $word) {
             $initials .= Str::upper(Str::substr($word, 0, 1));
         }
 
