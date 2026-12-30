@@ -22,8 +22,82 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', function (Request $request) {
+    $search = trim((string) $request->query('q', ''));
+    $categoryId = $request->query('category');
+
+    $totalBooks = Book::query()->whereNull('deleted_at')->count();
+    $totalCategories = Category::query()->count();
+    $totalEbooks = Ebook::query()
+        ->whereHas('book', function ($q) {
+            $q->whereNull('deleted_at');
+        })
+        ->distinct('id_buku')
+        ->count('id_buku');
+
+    $categories = Category::query()
+        ->withCount(['books' => function ($q) {
+            $q->whereNull('books.deleted_at');
+        }])
+        ->orderBy('nama_kategori')
+        ->get();
+
+    $booksQuery = Book::query()
+        ->with(['authors', 'publisher', 'categories'])
+        ->whereNull('books.deleted_at');
+
+    if ($search !== '') {
+        $booksQuery->where(function ($q) use ($search) {
+            $q->where('judul', 'like', "%{$search}%")
+                ->orWhere('isbn', 'like', "%{$search}%")
+                ->orWhereHas('authors', function ($aq) use ($search) {
+                    $aq->where('nama_penulis', 'like', "%{$search}%");
+                });
+        });
+    }
+
+    if (! empty($categoryId)) {
+        $booksQuery->whereHas('categories', function ($cq) use ($categoryId) {
+            $cq->where('categories.id', $categoryId);
+        });
+    }
+
+    $limit = ($search !== '' || ! empty($categoryId)) ? 8 : 4;
+    $books = $booksQuery->orderByDesc('id')->take($limit)->get();
+
+    $bookIds = $books->pluck('id')->all();
+    $ebookBookIds = ! empty($bookIds)
+        ? Ebook::query()->whereIn('id_buku', $bookIds)->pluck('id_buku')->all()
+        : [];
+
+    $authorsByBook = $books->mapWithKeys(fn ($book) => [$book->id => $book->authors]);
+    $categoriesByBook = $books->mapWithKeys(fn ($book) => [$book->id => $book->categories]);
+
+    $featuredBook = Book::query()
+        ->with('authors')
+        ->whereNull('deleted_at')
+        ->whereNotNull('sinopsis')
+        ->orderByDesc('id')
+        ->first();
+
+    $featuredAuthors = $featuredBook
+        ? $featuredBook->authors->pluck('nama_penulis')
+        : collect();
+
+    return view('welcome', compact(
+        'search',
+        'categoryId',
+        'totalBooks',
+        'totalCategories',
+        'totalEbooks',
+        'categories',
+        'books',
+        'authorsByBook',
+        'categoriesByBook',
+        'ebookBookIds',
+        'featuredBook',
+        'featuredAuthors'
+    ));
 });
 
 // Pendaftaran mandiri calon member (menyimpan ke `users` dengan status `pending` & `members`)
